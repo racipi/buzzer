@@ -1,0 +1,2366 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#17181c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="description" content="TeamBuzzer – der Buzzer fürs Teamevent. Beitreten per QR-Code, der Host steuert alles.">
+  <title>TeamBuzzer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔔</text></svg>">
+  <style>
+:root {
+  --bg1: #17181c; --bg2: #0d0e11; --accent: #ff5a4e; --ink: #fff; --fg: #f4f4f5;
+  --muted: color-mix(in srgb, var(--fg) 62%, transparent);
+  --card: color-mix(in srgb, var(--fg) 7%, transparent);
+  --card-strong: color-mix(in srgb, var(--fg) 12%, transparent);
+  --line: color-mix(in srgb, var(--fg) 14%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --radius: 20px;
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--font);
+  color: var(--fg);
+  background:
+    radial-gradient(1200px 600px at 15% -10%, var(--accent-soft), transparent 60%),
+    linear-gradient(160deg, var(--bg1), var(--bg2));
+  background-attachment: fixed;
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .5s, color .5s;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+#app { position: relative; z-index: 1; min-height: 100dvh; }
+
+/* ---------- Partikel ---------- */
+#particles { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+#particles span {
+  position: absolute; top: -10vh; opacity: .22; user-select: none;
+  animation: fall linear infinite;
+}
+@keyframes fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); }
+  50% { transform: translate3d(3vw, 55vh, 0) rotate(160deg); }
+  100% { transform: translate3d(-2vw, 120vh, 0) rotate(320deg); }
+}
+@media (prefers-reduced-motion: reduce) { #particles { display: none; } }
+
+/* ---------- Basis-Komponenten ---------- */
+.card {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 22px;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
+.muted { color: var(--muted); }
+.label { font-size: .85rem; font-weight: 700; color: var(--muted); margin: 18px 0 8px; display: block; text-transform: uppercase; letter-spacing: .06em; }
+input[type=text] {
+  width: 100%; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fg) 5%, transparent); outline: none; font-size: 1.05rem;
+  transition: border-color .2s, box-shadow .2s;
+}
+input[type=text]:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+input::placeholder { color: color-mix(in srgb, var(--fg) 38%, transparent); }
+.btn {
+  border: 1px solid var(--line); background: var(--card); padding: 12px 18px; border-radius: 14px;
+  font-weight: 700; transition: transform .1s, background .2s, opacity .2s; display: inline-flex;
+  align-items: center; justify-content: center; gap: 8px; white-space: nowrap;
+}
+.btn:hover { background: var(--card-strong); }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--accent); color: var(--ink); border-color: transparent; }
+.btn.primary:hover { filter: brightness(1.07); }
+.btn.block { width: 100%; padding: 15px; font-size: 1.05rem; margin-top: 18px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.link { background: none; border: 0; color: var(--muted); padding: 6px; text-decoration: underline; text-underline-offset: 3px; }
+kbd { font-family: inherit; font-size: .72em; padding: 2px 6px; border-radius: 6px; border: 1px solid currentColor; opacity: .6; }
+
+#toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0;
+  background: color-mix(in srgb, var(--bg2) 85%, black); color: #fff; padding: 12px 18px; border-radius: 12px;
+  z-index: 50; transition: .25s; pointer-events: none; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.3);
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.conn {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40;
+  background: #c0392b; color: #fff; font-size: .85rem; font-weight: 700; padding: 6px 14px; border-radius: 99px;
+}
+
+/* ---------- Startseite ---------- */
+.home { max-width: 980px; margin: 0 auto; padding: 48px 20px 60px; }
+.brand { text-align: center; margin-bottom: 36px; }
+.brand .logo {
+  width: 76px; height: 76px; margin: 0 auto 14px; border-radius: 24px; display: grid; place-items: center;
+  font-size: 40px; background: var(--accent); box-shadow: 0 14px 40px var(--accent-soft);
+}
+.brand h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 900; }
+.brand p { color: var(--muted); margin: 8px 0 0; font-size: 1.1rem; }
+.home-grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 20px; align-items: start; }
+@media (max-width: 760px) { .home-grid { grid-template-columns: 1fr; } }
+.home h2 { font-size: 1.3rem; display: flex; align-items: center; gap: 10px; }
+.home h2 .num { width: 30px; height: 30px; border-radius: 10px; background: var(--accent-soft); color: var(--fg); display: grid; place-items: center; font-size: 1rem; }
+.code-input { text-align: center; font-size: 2rem !important; font-weight: 900; letter-spacing: .3em; text-transform: uppercase; padding: 14px 8px 14px calc(8px + .3em) !important; }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.theme-opt {
+  border: 2px solid transparent; border-radius: 14px; padding: 10px 8px 9px; text-align: left;
+  display: flex; flex-direction: column; gap: 8px; font-weight: 700; font-size: .92rem; color: #fff;
+  transition: transform .12s, border-color .2s;
+}
+.theme-opt .sw { display: flex; align-items: center; justify-content: space-between; font-size: 1.4rem; }
+.theme-opt .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); }
+.theme-opt:hover { transform: translateY(-2px); }
+.theme-opt.sel { border-color: var(--fg); box-shadow: 0 0 0 3px var(--accent-soft); }
+.resume { margin-top: 20px; text-align: center; }
+.how { margin-top: 36px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.how div { color: var(--muted); font-size: .95rem; text-align: center; padding: 0 8px; }
+.how b { display: block; font-size: 1.6rem; margin-bottom: 6px; }
+@media (max-width: 760px) { .how { grid-template-columns: 1fr; } }
+
+/* ---------- Beitreten ---------- */
+.narrow { max-width: 560px; margin: 0 auto; padding: 32px 18px 48px; }
+.room-head { text-align: center; margin-bottom: 22px; }
+.room-head .icon { font-size: 44px; }
+.room-head h1 { font-size: 1.8rem; font-weight: 900; margin-top: 6px; }
+.room-head p { margin: 6px 0 0; color: var(--muted); }
+.sym-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 8px; }
+.sym {
+  aspect-ratio: 1; font-size: 28px; border-radius: 14px; border: 2px solid transparent;
+  background: var(--card); display: grid; place-items: center; transition: transform .12s, background .2s;
+  padding: 0;
+}
+.sym:hover:not(:disabled) { transform: scale(1.08); background: var(--card-strong); }
+.sym.sel { border-color: var(--accent); background: var(--accent-soft); transform: scale(1.08); }
+.sym:disabled { opacity: .18; cursor: not-allowed; filter: grayscale(1); }
+.err { color: #ff8a80; font-weight: 700; margin-top: 12px; min-height: 1.2em; }
+
+/* ---------- Spieler / Buzzer ---------- */
+.player { min-height: 100dvh; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); user-select: none; -webkit-user-select: none; }
+.p-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 4px; }
+.me { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; min-width: 0; }
+.me .s { font-size: 2rem; }
+.me .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-room { color: var(--muted); font-size: .9rem; text-align: right; font-weight: 600; }
+.buzz-wrap { flex: 1; display: grid; place-items: center; position: relative; }
+.buzzer {
+  --size: min(78vw, 50vh, 360px);
+  width: var(--size); height: var(--size); border-radius: 50%; border: 0; position: relative;
+  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--accent) 55%, white) 0%, var(--accent) 45%, color-mix(in srgb, var(--accent) 72%, black) 100%);
+  box-shadow: 0 16px 0 color-mix(in srgb, var(--accent) 55%, black), 0 34px 60px rgba(0,0,0,.4), inset 0 -10px 30px rgba(0,0,0,.18);
+  color: var(--ink); font-weight: 900; font-size: calc(var(--size) * .2); letter-spacing: .04em;
+  transition: transform .07s, box-shadow .07s, filter .3s; touch-action: manipulation;
+  display: grid; place-items: center; line-height: 1;
+}
+.buzzer::after {
+  content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 3px solid var(--accent);
+  opacity: 0; pointer-events: none;
+}
+.buzzer.ready::after { animation: ring 1.8s ease-out infinite; }
+@keyframes ring { 0% { opacity: .7; transform: scale(.95); } 100% { opacity: 0; transform: scale(1.18); } }
+.buzzer.down, .buzzer.pressed {
+  transform: translateY(12px);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 55%, black), 0 12px 24px rgba(0,0,0,.35), inset 0 -6px 20px rgba(0,0,0,.2);
+}
+.buzzer.pressed .lbl { font-size: .55em; }
+.buzzer.locked { filter: grayscale(1) brightness(.75); cursor: not-allowed; }
+.buzzer .lbl { display: flex; flex-direction: column; align-items: center; gap: .12em; }
+.buzzer .sub { font-size: .3em; font-weight: 700; opacity: .85; letter-spacing: 0; }
+.p-status { text-align: center; min-height: 4.2em; padding: 8px 12px 0; font-size: 1.15rem; font-weight: 700; }
+.p-status .big { font-size: 1.8rem; font-weight: 900; display: block; }
+.p-foot { display: flex; justify-content: center; gap: 8px; padding: 10px 0 18px; }
+.pop { animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes pop { 0% { transform: scale(.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+/* ---------- Host ---------- */
+.host { height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+.h-top { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; gap: 16px; }
+.h-title { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.h-title .ic { font-size: 2.2rem; }
+.h-title h1 { font-size: clamp(1.4rem, 2.4vw, 2.2rem); font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill { padding: 6px 12px; border-radius: 99px; background: var(--card-strong); font-weight: 800; font-size: .95rem; white-space: nowrap; }
+.pill.lock { background: #c0392b; color: #fff; }
+.h-code { font-weight: 700; color: var(--muted); font-size: 1.1rem; white-space: nowrap; }
+.h-code b { color: var(--fg); font-size: 1.8rem; letter-spacing: .14em; margin-left: 6px; }
+.h-main { display: grid; grid-template-columns: 1fr auto; gap: 20px; padding: 0 28px; min-height: 0; }
+.stage { display: flex; flex-direction: column; align-items: center; min-height: 0; overflow: hidden; padding-bottom: 12px; }
+.side { width: clamp(240px, 22vw, 340px); display: flex; flex-direction: column; gap: 14px; min-height: 0; padding-bottom: 12px; }
+.host.noside .side { display: none; }
+.qr-card { background: #fff; color: #111; border-radius: var(--radius); padding: 16px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.qr-card img { width: 100%; display: block; aspect-ratio: 1; }
+.qr-card .u { font-size: .85rem; font-weight: 700; color: #555; margin-top: 8px; word-break: break-all; }
+.qr-card .c { font-size: 1.8rem; font-weight: 900; letter-spacing: .14em; }
+.players { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px; }
+.players h3 { font-size: 1rem; display: flex; justify-content: space-between; margin-bottom: 10px; }
+.players ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.players li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; font-weight: 700; }
+.players li:hover { background: var(--card); }
+.players li .s { font-size: 1.35rem; }
+.players li .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.players li.off { opacity: .4; }
+.players li .kick { border: 0; background: none; opacity: 0; color: var(--muted); font-size: 1.1rem; padding: 0 4px; }
+.players li:hover .kick { opacity: 1; }
+.players li .done { color: var(--accent); font-size: .9rem; }
+
+.wait { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.wait .orb {
+  width: clamp(140px, 22vh, 240px); height: clamp(140px, 22vh, 240px); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 55%, white), var(--accent) 50%, color-mix(in srgb, var(--accent) 70%, black));
+  display: grid; place-items: center; font-size: clamp(56px, 9vh, 96px);
+  box-shadow: 0 0 0 0 var(--accent-soft); animation: breathe 2.4s ease-in-out infinite;
+}
+.wait.locked .orb { filter: grayscale(1) brightness(.7); animation: none; }
+@keyframes breathe { 0%,100% { box-shadow: 0 0 0 0 var(--accent-soft); transform: scale(1); } 50% { box-shadow: 0 0 0 36px transparent; transform: scale(1.04); } }
+.wait h2 { font-size: clamp(1.8rem, 4.5vh, 3.2rem); font-weight: 900; }
+.wait p { margin: 0; color: var(--muted); font-size: clamp(1rem, 2.2vh, 1.4rem); font-weight: 600; }
+.lobby-qr { display: flex; align-items: center; gap: 40px; margin: auto; }
+.lobby-qr .qr-card { width: clamp(220px, 40vh, 420px); }
+.lobby-qr .txt { max-width: 440px; }
+.lobby-qr h2 { font-size: clamp(2rem, 5vh, 3.4rem); font-weight: 900; line-height: 1.1; }
+.lobby-qr p { font-size: 1.3rem; color: var(--muted); font-weight: 600; }
+.lobby-qr .bigcode { font-size: clamp(2.4rem, 7vh, 4.6rem); font-weight: 900; letter-spacing: .14em; color: var(--accent); }
+
+.winner { text-align: center; padding-top: 1vh; flex-shrink: 0; }
+.winner .s { font-size: clamp(90px, 24vh, 260px); line-height: 1.05; display: inline-block; filter: drop-shadow(0 16px 30px rgba(0,0,0,.3)); }
+.winner .n { font-size: clamp(2.4rem, 9vh, 6.5rem); font-weight: 900; line-height: 1.05; letter-spacing: -.02em; word-break: break-word; }
+.winner .t { font-size: clamp(1rem, 2.4vh, 1.5rem); color: var(--muted); font-weight: 700; margin-top: .4vh; }
+.winner.anim .s { animation: winS .7s cubic-bezier(.2, 1.7, .4, 1) both; }
+.winner.anim .n { animation: pop .5s .1s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes winS { 0% { transform: scale(.2) rotate(-25deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+.rank { width: min(100%, 980px); margin-top: 2.6vh; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; overflow-y: auto; align-content: start; }
+.rank .row {
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 14px;
+  background: var(--card); border: 1px solid var(--line); font-weight: 800; font-size: clamp(1rem, 2.1vh, 1.35rem);
+  animation: slide .35s ease both;
+}
+.rank .row.first { background: var(--accent); color: var(--ink); border-color: transparent; }
+.rank .p { width: 1.8em; opacity: .7; }
+.rank .s { font-size: 1.4em; }
+.rank .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank .d { font-variant-numeric: tabular-nums; opacity: .85; }
+@keyframes slide { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.h-controls { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 28px 20px; flex-wrap: wrap; }
+.h-controls .btn.primary { font-size: 1.15rem; padding: 14px 26px; }
+.h-controls select {
+  padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-weight: 700;
+}
+.h-controls select option { color: #111; }
+.host.presenting .h-controls { opacity: 0; transition: opacity .4s; }
+.host.presenting .h-controls:hover, .host.presenting .h-controls:focus-within { opacity: 1; }
+
+@media (max-width: 860px) {
+  .host { height: auto; min-height: 100dvh; overflow: visible; }
+  .h-main { grid-template-columns: 1fr; }
+  .side { width: 100%; }
+  .lobby-qr { flex-direction: column; text-align: center; gap: 20px; }
+  .h-top { flex-wrap: wrap; padding: 14px 16px; }
+  .h-main, .h-controls { padding-left: 16px; padding-right: 16px; }
+}
+
+/* ---------- Ergänzungen (statische Version) ---------- */
+.spinner { width: 44px; height: 44px; margin: 4px auto 0; border-radius: 50%; border: 4px solid var(--line); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.small { font-size: .9rem; }
+.warn { margin-bottom: 20px; font-weight: 700; border-color: #e0a100; }
+.warnline { color: #ffb74d !important; font-size: 1rem !important; }
+.net { font-size: .9rem; font-weight: 800; margin-right: 14px; letter-spacing: 0; }
+.net.on { color: #3ecf74; }
+.net.off { color: #ff8a65; }
+.qr-card svg { width: 100%; height: auto; display: block; }
+
+  </style>
+  <!-- PeerJS: direkte Verbindung zwischen Host-Browser und Handys (WebRTC) -->
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <div id="particles" aria-hidden="true"></div>
+  <div id="app"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script>
+// QR-Code-Generator: QRCode for JavaScript, Copyright (c) 2009 Kazuhiko Arase (MIT-Lizenz),
+// in der Node-Fassung von qrcode-terminal (Apache-2.0). Hier für den Browser gebündelt.
+const QRLib = (function () {
+const defs = {
+'./QR8bitByte': function (module, exports, require) {
+var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+module.exports = QR8bitByte;
+
+},
+'./QRBitBuffer': function (module, exports, require) {
+function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
+};
+
+module.exports = QRBitBuffer;
+
+},
+'./QRErrorCorrectLevel': function (module, exports, require) {
+module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+},
+'./QRMaskPattern': function (module, exports, require) {
+module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+},
+'./QRMath': function (module, exports, require) {
+var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+},
+'./QRMode': function (module, exports, require) {
+module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+},
+'./QRPolynomial': function (module, exports, require) {
+var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+},
+'./QRRSBlock': function (module, exports, require) {
+var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+},
+'./QRUtil': function (module, exports, require) {
+var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+module.exports = QRUtil;
+
+},
+'./index': function (module, exports, require) {
+//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of 
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+}
+};
+const cache = {};
+function req(name) {
+  if (cache[name]) return cache[name].exports;
+  const module = cache[name] = { exports: {} };
+  defs[name](module, module.exports, req);
+  return module.exports;
+}
+return { QRCode: req('./index'), QRErrorCorrectLevel: req('./QRErrorCorrectLevel') };
+})();
+
+  </script>
+  <script>
+'use strict';
+
+// ================= Konfiguration =================
+const PREFIX = 'teambuzzer-v1-';          // Präfix für Peer-IDs auf dem öffentlichen PeerJS-Server
+const PEER_OPTS = { debug: 1 };
+
+const THEMES = {
+  advent:      { label: 'Advent',      icon: '🕯️', bg: ['#1f3326', '#0e1a12'], accent: '#e8b94a', ink: '#1d1405', fg: '#fbf5e6', particles: ['✨', '⭐'] },
+  weihnachten: { label: 'Weihnachten', icon: '🎄', bg: ['#8a1426', '#3b0610'], accent: '#f3d27a', ink: '#3b0610', fg: '#fff7ef', particles: ['❄️', '✨'] },
+  winter:      { label: 'Winter',      icon: '❄️', bg: ['#e7f0f9', '#bcd3ea'], accent: '#2f6fb0', ink: '#ffffff', fg: '#11263b', particles: ['❄️'] },
+  fruehling:   { label: 'Frühling',    icon: '🌷', bg: ['#f4fbea', '#d8efcd'], accent: '#e0588a', ink: '#ffffff', fg: '#1f3a22', particles: ['🌸', '🌼'] },
+  ostern:      { label: 'Ostern',      icon: '🐣', bg: ['#fff8e7', '#f5e1f0'], accent: '#8a64d6', ink: '#ffffff', fg: '#3a2a4c', particles: ['🥚', '🌼'] },
+  sommer:      { label: 'Sommer',      icon: '☀️', bg: ['#ffeab5', '#ffbf86'], accent: '#0b8f8a', ink: '#ffffff', fg: '#3d2408', particles: ['☀️', '🌴'] },
+  herbst:      { label: 'Herbst',      icon: '🍂', bg: ['#3e2618', '#20130b'], accent: '#ec8a3a', ink: '#20130b', fg: '#fbeee0', particles: ['🍂', '🍁'] },
+  halloween:   { label: 'Halloween',   icon: '🎃', bg: ['#2a1838', '#110a17'], accent: '#ff8a1f', ink: '#1a0d00', fg: '#f6ecff', particles: ['🦇', '🎃'] },
+  silvester:   { label: 'Silvester',   icon: '🎆', bg: ['#141c40', '#060918'], accent: '#ffd36b', ink: '#1a1200', fg: '#f2f4ff', particles: ['✨', '🎆'] },
+  party:       { label: 'Party',       icon: '🎉', bg: ['#40106a', '#1a0833'], accent: '#ff4fa3', ink: '#ffffff', fg: '#ffffff', particles: ['🎉', '✨'] },
+  ozean:       { label: 'Ozean',       icon: '🌊', bg: ['#0c4a6e', '#05202f'], accent: '#4fd1c5', ink: '#05202f', fg: '#eaffff', particles: ['🫧', '🐚'] },
+  klassisch:   { label: 'Klassisch',   icon: '🔔', bg: ['#1b1c21', '#0c0d10'], accent: '#ff5a4e', ink: '#ffffff', fg: '#f4f4f5', particles: [] },
+};
+
+const SYMBOLS = [
+  '🦊', '🐼', '🐨', '🦁', '🐯', '🐸', '🐙', '🦄', '🐝', '🦉', '🐧', '🐢',
+  '🦋', '🐳', '🦖', '🐬', '🦩', '🐺', '🐻', '🐰', '🐱', '🐶', '🐷', '🦔',
+  '🚀', '⚡', '🔥', '🌈', '⭐', '🍀', '🌵', '🌻', '🍄', '🌙', '❄️', '💎',
+  '🍕', '🍩', '🍉', '🍓', '🥨', '🧀', '☕', '🧁', '🎸', '🎲', '🎯', '🏆',
+  '👑', '🎩', '🎈', '🤖', '👻', '👽', '🧠', '⛄', '🎅', '🦌', '🧦', '🍪',
+];
+const MAX_PLAYERS = 150;
+
+// ================= Hilfen =================
+const $app = document.getElementById('app');
+const BASE = location.origin + location.pathname;
+const joinUrlFor = code => `${BASE}?r=${code}`;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, max);
+const store = {
+  get(k, d = null) { try { const v = localStorage.getItem('tb_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('tb_' + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem('tb_' + k); } catch {} },
+};
+function randomId(len, alphabet) {
+  const a = new Uint8Array(len); crypto.getRandomValues(a);
+  return Array.from(a, b => alphabet[b % alphabet.length]).join('');
+}
+const newCode = () => randomId(5, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
+const newPid = () => randomId(20, 'abcdefghijklmnopqrstuvwxyz0123456789');
+
+function qrSvg(text) {
+  const qr = new QRLib.QRCode(-1, QRLib.QRErrorCorrectLevel.M);
+  qr.addData(text); qr.make();
+  const n = qr.getModuleCount(), q = 2, s = n + q * 2;
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + q} ${r + q}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges" role="img" aria-label="QR-Code zum Beitreten"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+let currentTheme = null;
+function setTheme(key) {
+  const t = THEMES[key] || THEMES.klassisch;
+  if (currentTheme === key) return;
+  currentTheme = key;
+  const r = document.documentElement.style;
+  r.setProperty('--bg1', t.bg[0]); r.setProperty('--bg2', t.bg[1]);
+  r.setProperty('--accent', t.accent); r.setProperty('--ink', t.ink); r.setProperty('--fg', t.fg);
+  document.querySelector('meta[name=theme-color]').setAttribute('content', t.bg[0]);
+  const box = document.getElementById('particles');
+  box.innerHTML = '';
+  for (let i = 0; t.particles.length && i < 16; i++) {
+    const s = document.createElement('span');
+    s.textContent = t.particles[i % t.particles.length];
+    s.style.left = (Math.random() * 100) + 'vw';
+    s.style.fontSize = (14 + Math.random() * 22) + 'px';
+    s.style.animationDuration = (14 + Math.random() * 16) + 's';
+    s.style.animationDelay = (-Math.random() * 30) + 's';
+    box.appendChild(s);
+  }
+}
+function connStatus(text) {
+  let el = document.querySelector('.conn');
+  if (text && !el) { el = document.createElement('div'); el.className = 'conn'; document.body.appendChild(el); }
+  if (text) el.textContent = text; else if (el) el.remove();
+}
+function cardMessage(icon, title, text, buttons = '') {
+  $app.innerHTML = `<main class="narrow"><div class="card" style="text-align:center">
+    <div style="font-size:48px">${icon}</div><h2 style="margin:10px 0 6px">${title}</h2>
+    <p class="muted">${text}</p>${buttons}
+    <button class="btn block" id="back">Zur Startseite</button></div></main>`;
+  document.getElementById('back').onclick = () => navigate('');
+}
+
+// ================= Router / Sitzungen =================
+let session = null;
+function endSession() {
+  if (!session) return;
+  session.alive = false;
+  try { session.cleanup && session.cleanup(); } catch {}
+  session = null;
+}
+function navigate(search, replace) {
+  history[replace ? 'replaceState' : 'pushState']({}, '', BASE + search);
+  route();
+}
+window.addEventListener('popstate', route);
+function route() {
+  endSession();
+  document.onkeydown = null;
+  connStatus(null);
+  const qs = new URLSearchParams(location.search);
+  const norm = v => (v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const host = norm(qs.get('host')), join = norm(qs.get('r') || qs.get('code'));
+  if ((host || join) && typeof Peer === 'undefined') {
+    setTheme('klassisch');
+    return cardMessage('📡', 'Verbindungsbaustein fehlt', 'Die Seite konnte PeerJS nicht laden. Bitte prüfe die Internetverbindung und lade neu.');
+  }
+  if (host) return hostView(host);
+  if (join) return joinFlow(join);
+  homeView();
+}
+
+// ================= Startseite =================
+function homeView() {
+  document.title = 'TeamBuzzer';
+  let theme = store.get('lastTheme', 'advent');
+  if (!THEMES[theme]) theme = 'advent';
+  setTheme(theme);
+  const last = store.get('lastHost');
+  const lastOk = last && store.get('room_' + last.code);
+  $app.innerHTML = `
+  <main class="home">
+    <header class="brand">
+      <div class="logo">🔔</div>
+      <h1>TeamBuzzer</h1>
+      <p>Der Buzzer fürs Teamevent – die Fragen stellst du selbst.</p>
+    </header>
+    ${location.protocol === 'file:' ? `<div class="card warn">⚠️ Die Seite ist lokal als Datei geöffnet. Handys können sie so nicht erreichen – lade sie auf GitHub Pages (oder einen anderen Webspace) hoch.</div>` : ''}
+    <div class="home-grid">
+      <section class="card">
+        <h2><span class="num">1</span> Raum beitreten</h2>
+        <form id="joinForm">
+          <span class="label">Raum-Code</span>
+          <input type="text" id="code" class="code-input" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button class="btn primary block">Beitreten</button>
+          <div class="err" id="joinErr"></div>
+        </form>
+      </section>
+      <section class="card">
+        <h2><span class="num">2</span> Raum erstellen</h2>
+        <form id="createForm">
+          <span class="label">Raumname</span>
+          <input type="text" id="roomName" maxlength="40" placeholder="z. B. Adventsquiz Team Marketing" autocomplete="off">
+          <span class="label">Thema</span>
+          <div class="theme-grid">
+            ${Object.entries(THEMES).map(([k, t]) => `
+              <button type="button" class="theme-opt ${k === theme ? 'sel' : ''}" data-theme="${k}"
+                style="background:linear-gradient(150deg, ${t.bg[0]}, ${t.bg[1]}); color:${t.fg}">
+                <span class="sw"><span>${t.icon}</span><span class="dot" style="background:${t.accent}"></span></span>
+                ${t.label}
+              </button>`).join('')}
+          </div>
+          <button class="btn primary block" id="createBtn">Raum erstellen</button>
+        </form>
+      </section>
+    </div>
+    ${lastOk ? `<div class="resume"><button class="btn" id="resume">↩︎ Zurück zu deinem Raum <b>${esc(last.code)}</b> · ${esc(last.name)}</button></div>` : ''}
+    <div class="how">
+      <div><b>📺</b>Host erstellt einen Raum und zeigt den Bildschirm auf dem Beamer.</div>
+      <div><b>📱</b>Alle scannen den QR-Code, wählen Name und Symbol.</div>
+      <div><b>🔔</b>Du stellst die Frage – wer zuerst buzzert, erscheint gross.</div>
+    </div>
+  </main>`;
+
+  const codeEl = document.getElementById('code');
+  codeEl.addEventListener('input', () => { codeEl.value = codeEl.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+  document.getElementById('joinForm').onsubmit = e => {
+    e.preventDefault();
+    const code = codeEl.value.trim();
+    if (code.length !== 5) { document.getElementById('joinErr').textContent = 'Bitte den 5-stelligen Code vom Bildschirm eingeben.'; return; }
+    navigate('?r=' + code);
+  };
+  $app.querySelectorAll('.theme-opt').forEach(b => b.onclick = () => {
+    theme = b.dataset.theme;
+    $app.querySelectorAll('.theme-opt').forEach(x => x.classList.toggle('sel', x === b));
+    setTheme(theme);
+  });
+  document.getElementById('createForm').onsubmit = e => {
+    e.preventDefault();
+    const name = clean(document.getElementById('roomName').value, 40) || `${THEMES[theme].label}-Buzzer`;
+    const code = newCode();
+    store.set('room_' + code, { code, name, theme, round: 1, locked: false, players: [], buzzes: [] });
+    store.set('lastHost', { code, name });
+    store.set('lastTheme', theme);
+    unlockAudio();
+    navigate('?host=' + code);
+  };
+  const resume = document.getElementById('resume');
+  if (resume) resume.onclick = () => navigate('?host=' + last.code);
+}
+
+// ================= Teilnehmende =================
+function joinFlow(code) {
+  document.title = 'Beitreten · TeamBuzzer';
+  setTheme(currentTheme || 'klassisch');
+  const s = session = {
+    alive: true, code, peer: null, conn: null, timer: null, room: null, state: null,
+    view: null, editing: false, failures: 0, everConnected: false, pending: false, pendingRound: null,
+  };
+  s.cleanup = () => {
+    clearTimeout(s.timer);
+    try { s.conn && s.conn.close(); } catch {}
+    try { s.peer && s.peer.destroy(); } catch {}
+    document.removeEventListener('visibilitychange', s.onVis);
+  };
+  s.onVis = () => {
+    if (document.visibilityState === 'visible' && s.alive && !(s.conn && s.conn.open)) retry(s, 100);
+  };
+  document.addEventListener('visibilitychange', s.onVis);
+  showConnecting(s, 'Verbinde mit Raum …');
+  startPeer(s);
+}
+
+function showConnecting(s, text, hint = '') {
+  s.view = 'connecting';
+  $app.innerHTML = `<main class="narrow"><div class="card" style="text-align:center">
+    <div class="spinner"></div>
+    <h2 style="margin:14px 0 6px">${esc(text)}</h2>
+    <p class="muted">Raum <b>${esc(s.code)}</b></p>
+    ${hint ? `<p class="muted small">${hint}</p>` : ''}
+    <button class="btn block" id="back">Zur Startseite</button></div></main>`;
+  document.getElementById('back').onclick = () => navigate('');
+}
+
+function startPeer(s) {
+  const peer = s.peer = new Peer(PEER_OPTS);
+  peer.on('open', () => { if (s.alive && s.peer === peer) openConn(s); });
+  peer.on('disconnected', () => {
+    setTimeout(() => { if (s.alive && s.peer === peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch {} }, 1500);
+  });
+  peer.on('error', err => {
+    if (!s.alive || s.peer !== peer) return;
+    if (err.type === 'peer-unavailable') {
+      s.conn = null;
+      if (s.everConnected) connStatus('Host ist offline – warte …');
+      else showConnecting(s, 'Raum nicht gefunden', 'Prüfe den Code. Falls er stimmt: Der Host hat den Raum gerade nicht offen. Wir versuchen es automatisch weiter …');
+      retry(s, 3000);
+    } else if (['network', 'server-error', 'socket-error', 'socket-closed', 'browser-incompatible'].includes(err.type)) {
+      if (s.everConnected) connStatus('Verbindung wird wiederhergestellt …');
+      retry(s, 3000, true);
+    }
+  });
+}
+
+function retry(s, ms, newPeer) {
+  clearTimeout(s.timer);
+  s.timer = setTimeout(() => {
+    if (!s.alive) return;
+    const p = s.peer;
+    if (!newPeer && p && p.open && !p.destroyed && !p.disconnected) openConn(s);
+    else { try { p && p.destroy(); } catch {} startPeer(s); }
+  }, ms);
+}
+
+function openConn(s) {
+  if (s.conn) { const old = s.conn; s.conn = null; try { old.close(); } catch {} }
+  const conn = s.conn = s.peer.connect(PREFIX + s.code, { serialization: 'json', reliable: true });
+  const timeout = setTimeout(() => {
+    if (!s.alive || s.conn !== conn || conn.open) return;
+    s.failures++;
+    s.conn = null; try { conn.close(); } catch {}
+    const hint = 'Die direkte Verbindung klappt nicht. Tipp: WLAN aus- und mobile Daten einschalten (oder umgekehrt).';
+    if (s.everConnected) connStatus('Verbindung wird wiederhergestellt …');
+    else showConnecting(s, 'Verbinde mit Raum …', s.failures >= 2 ? hint : '');
+    retry(s, 500, s.failures % 2 === 0);
+  }, 12000);
+  conn.on('open', () => {
+    clearTimeout(timeout);
+    if (!s.alive || s.conn !== conn) return;
+    s.failures = 0; s.everConnected = true;
+    connStatus(null);
+    conn.send({ t: 'hello', pid: store.get('pid_' + s.code) });
+  });
+  conn.on('data', msg => { if (s.alive && s.conn === conn && msg && typeof msg === 'object') onHostMsg(s, msg); });
+  conn.on('close', () => {
+    clearTimeout(timeout);
+    if (!s.alive || s.conn !== conn) return;
+    s.conn = null;
+    connStatus('Verbindung wird wiederhergestellt …');
+    retry(s, 1500);
+  });
+  conn.on('error', () => {});
+}
+const send = (s, msg) => { if (s.conn && s.conn.open) { s.conn.send(msg); return true; } return false; };
+
+function onHostMsg(s, m) {
+  switch (m.t) {
+    case 'room':
+      s.room = m;
+      setTheme(m.theme);
+      if (m.known && !s.editing) { if (s.view !== 'buzzer') showBuzzer(s); }
+      else {
+        if (!m.known) store.del('pid_' + s.code);
+        if (s.view !== 'form') showJoinForm(s); else updateTaken(s);
+      }
+      break;
+    case 'joined':
+      store.set('pid_' + s.code, m.pid);
+      s.editing = false;
+      showBuzzer(s);
+      break;
+    case 'error': {
+      const err = document.getElementById('err');
+      if (err) err.textContent = m.msg;
+      const go = document.getElementById('go'); if (go) go.disabled = false;
+      break;
+    }
+    case 'state':
+      s.state = m.state;
+      setTheme(m.state.theme);
+      if (s.room) { s.room.name = m.state.name; s.room.taken = m.state.players.map(p => ({ id: p.id, symbol: p.symbol })); }
+      if (s.view === 'form') updateTaken(s);
+      if (s.view === 'buzzer') renderBuzzer(s);
+      break;
+    case 'buzzres':
+      s.pending = false;
+      if (m.ok && s.state && s.state.round === s.pendingRound) {
+        const pid = store.get('pid_' + s.code);
+        if (!s.state.buzzes.some(b => b.id === pid)) {
+          const me = s.state.players.find(p => p.id === pid) || {};
+          s.state.buzzes = [...s.state.buzzes, { ...me, id: pid, place: m.place, delta: m.delta }].sort((a, b) => a.place - b.place);
+        }
+      }
+      if (s.view === 'buzzer') renderBuzzer(s);
+      break;
+    case 'reset':
+      s.pending = false;
+      if (navigator.vibrate) navigator.vibrate([15, 40, 15]);
+      break;
+    case 'kicked':
+      store.del('pid_' + s.code);
+      s.editing = false;
+      toast('Du wurdest vom Host entfernt.');
+      break;
+    case 'closed':
+      store.del('pid_' + s.code);
+      toast('Der Host hat den Raum geschlossen.');
+      navigate('');
+      break;
+  }
+}
+
+function showJoinForm(s) {
+  s.view = 'form';
+  const room = s.room;
+  const myPid = s.editing ? store.get('pid_' + s.code) : null;
+  const t = THEMES[room.theme] || THEMES.klassisch;
+  const me = s.editing && s.state ? s.state.players.find(p => p.id === myPid) : null;
+  const taken = new Set((room.taken || []).filter(x => x.id !== myPid).map(x => x.symbol));
+  let symbol = me ? me.symbol : store.get('symbol');
+  if (!symbol || taken.has(symbol)) symbol = SYMBOLS.find(x => !taken.has(x));
+  s.formSymbol = symbol;
+
+  $app.innerHTML = `
+  <main class="narrow">
+    <div class="room-head">
+      <div class="icon">${t.icon}</div>
+      <h1>${esc(room.name)}</h1>
+      <p>Raum ${esc(s.code)}</p>
+    </div>
+    <form class="card" id="jf">
+      <span class="label" style="margin-top:0">Dein Name</span>
+      <input type="text" id="name" maxlength="20" placeholder="Wie heisst du?" autocomplete="nickname" value="${esc(me ? me.name : store.get('name', ''))}">
+      <span class="label">Dein Symbol</span>
+      <div class="sym-grid">
+        ${SYMBOLS.map(x => `<button type="button" class="sym ${x === symbol ? 'sel' : ''}" data-s="${x}" ${taken.has(x) ? 'disabled title="schon vergeben"' : ''}>${x}</button>`).join('')}
+      </div>
+      <div class="err" id="err"></div>
+      <button class="btn primary block" id="go">${s.editing ? 'Speichern' : 'Los geht’s'}</button>
+      ${s.editing ? '<button type="button" class="btn block" id="cancel">Abbrechen</button>' : ''}
+    </form>
+  </main>`;
+  const nameEl = document.getElementById('name');
+  if (!nameEl.value) setTimeout(() => nameEl.focus(), 50);
+  $app.querySelectorAll('.sym').forEach(b => b.onclick = () => {
+    s.formSymbol = b.dataset.s;
+    $app.querySelectorAll('.sym').forEach(x => x.classList.toggle('sel', x === b));
+  });
+  const cancel = document.getElementById('cancel');
+  if (cancel) cancel.onclick = () => { s.editing = false; showBuzzer(s); };
+  document.getElementById('jf').onsubmit = e => {
+    e.preventDefault();
+    const name = clean(nameEl.value, 20);
+    const err = document.getElementById('err');
+    if (!name) { err.textContent = 'Bitte gib einen Namen ein.'; nameEl.focus(); return; }
+    if (!s.formSymbol) { err.textContent = 'Bitte wähle ein Symbol.'; return; }
+    if (!send(s, { t: 'join', pid: store.get('pid_' + s.code), name, symbol: s.formSymbol })) {
+      err.textContent = 'Keine Verbindung zum Host – kurz warten und nochmal versuchen.'; return;
+    }
+    err.textContent = '';
+    document.getElementById('go').disabled = true;
+    store.set('name', name); store.set('symbol', s.formSymbol);
+  };
+}
+
+function updateTaken(s) {
+  const myPid = s.editing ? store.get('pid_' + s.code) : null;
+  const taken = new Set((s.room.taken || []).filter(x => x.id !== myPid).map(x => x.symbol));
+  $app.querySelectorAll('.sym').forEach(b => {
+    const isTaken = taken.has(b.dataset.s);
+    b.disabled = isTaken;
+    if (isTaken && b.classList.contains('sel')) { b.classList.remove('sel'); s.formSymbol = null; }
+  });
+}
+
+function showBuzzer(s) {
+  s.view = 'buzzer';
+  document.title = 'Buzzer · TeamBuzzer';
+  $app.innerHTML = `
+  <div class="player">
+    <header class="p-head">
+      <div class="me"><span class="s" id="meS"></span><span class="n" id="meN"></span></div>
+      <div class="p-room" id="room"></div>
+    </header>
+    <div class="buzz-wrap"><button class="buzzer" id="buzzer" aria-label="Buzzer"><span class="lbl" id="lbl">BUZZ</span></button></div>
+    <div class="p-status" id="status"></div>
+    <footer class="p-foot">
+      <button class="link" id="edit">Name / Symbol ändern</button>
+      <button class="link" id="leave">Verlassen</button>
+    </footer>
+  </div>`;
+  const btn = document.getElementById('buzzer');
+  const buzz = () => {
+    const st = s.state, pid = store.get('pid_' + s.code);
+    if (!st || s.pending || st.locked || st.buzzes.some(b => b.id === pid)) return;
+    if (!send(s, { t: 'buzz', pid, round: st.round })) { toast('Keine Verbindung – gleich nochmal drücken!'); return; }
+    s.pending = true; s.pendingRound = st.round;
+    if (navigator.vibrate) navigator.vibrate(35);
+    renderBuzzer(s);
+  };
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); buzz(); });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  document.onkeydown = e => { if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && s.view === 'buzzer') { e.preventDefault(); buzz(); } };
+  document.getElementById('edit').onclick = () => { s.editing = true; showJoinForm(s); };
+  document.getElementById('leave').onclick = () => {
+    send(s, { t: 'leave', pid: store.get('pid_' + s.code) });
+    store.del('pid_' + s.code);
+    setTimeout(() => navigate(''), 150);
+  };
+  renderBuzzer(s);
+}
+
+function renderBuzzer(s) {
+  const st = s.state;
+  const btn = document.getElementById('buzzer');
+  if (!btn) return;
+  const lbl = document.getElementById('lbl'), status = document.getElementById('status');
+  if (!st) { btn.className = 'buzzer locked'; lbl.innerHTML = '<span>…</span>'; status.innerHTML = '<span class="muted">Verbinde …</span>'; return; }
+  const pid = store.get('pid_' + s.code);
+  const me = st.players.find(p => p.id === pid);
+  if (me) { document.getElementById('meS').textContent = me.symbol; document.getElementById('meN').textContent = me.name; }
+  document.getElementById('room').textContent = st.name;
+  const mine = st.buzzes.find(b => b.id === pid);
+  const first = st.buzzes[0];
+  btn.className = 'buzzer';
+  if (mine) {
+    btn.classList.add('pressed');
+    lbl.innerHTML = `<span>#${mine.place}</span>`;
+    status.innerHTML = mine.place === 1
+      ? `<span class="big pop">Du warst am schnellsten! 🏆</span>`
+      : `<span class="big">Platz ${mine.place}</span>+${mine.delta.toLocaleString('de-CH')} ms hinter ${esc(first.symbol)} ${esc(first.name)}`;
+  } else if (s.pending) {
+    btn.classList.add('pressed');
+    lbl.innerHTML = '<span>…</span>';
+    status.innerHTML = '';
+  } else if (st.locked) {
+    btn.classList.add('locked');
+    lbl.innerHTML = '<span>🔒</span>';
+    status.innerHTML = 'Gesperrt – warte auf den Host';
+  } else {
+    btn.classList.add('ready');
+    lbl.innerHTML = '<span>BUZZ</span>';
+    status.innerHTML = first
+      ? `${esc(first.symbol)} ${esc(first.name)} war schneller!<br><span class="muted">Du kannst trotzdem noch drücken.</span>`
+      : '<span class="muted">Bereit? Warte auf die Frage …</span>';
+  }
+}
+
+// ================= Host =================
+let audioCtx = null;
+function unlockAudio() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch {}
+}
+function ding() {
+  if (!audioCtx || store.get('mute', false)) return;
+  const t0 = audioCtx.currentTime;
+  [880, 1320].forEach((f, i) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + i * 0.09);
+    g.gain.exponentialRampToValueAtTime(0.35, t0 + i * 0.09 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.09 + 0.6);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0 + i * 0.09); o.stop(t0 + i * 0.09 + 0.65);
+  });
+}
+
+function hostView(code) {
+  const saved = store.get('room_' + code);
+  if (!saved) {
+    setTheme('klassisch');
+    cardMessage('🔐', 'Kein Host-Zugang',
+      'Dieser Raum wurde in einem anderen Browser erstellt oder bereits geschlossen. Erstelle einen neuen Raum oder tritt als Teilnehmer bei.',
+      `<button class="btn primary block" id="asPlayer">Als Teilnehmer beitreten</button>`);
+    document.getElementById('asPlayer').onclick = () => navigate('?r=' + code);
+    return;
+  }
+  // Raumzustand wiederherstellen (z. B. nach Neuladen)
+  const now = performance.now();
+  const maxD = Math.max(0, ...(saved.buzzes || []).map(b => b.delta || 0));
+  const room = {
+    code, name: saved.name, theme: saved.theme, round: saved.round || 1, locked: !!saved.locked,
+    players: new Map((saved.players || []).map(p => [p.id, p])),
+    buzzes: (saved.buzzes || []).map(b => ({ ...b, t: now - maxD + (b.delta || 0) })),
+  };
+  const s = session = { alive: true, code, room, conns: new Set(), peer: null, online: false, netErr: null, timer: null, lastWinnerKey: null };
+  s.cleanup = () => { clearTimeout(s.timer); try { s.peer && s.peer.destroy(); } catch {} };
+  store.set('lastHost', { code, name: room.name });
+
+  const joinUrl = joinUrlFor(code);
+  const shortUrl = joinUrl.replace(/^https?:\/\//, '');
+  const shortBase = BASE.replace(/^https?:\/\//, '').replace(/index\.html$/, '');
+  const qr = qrSvg(joinUrl);
+  const localOnly = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  let showSide = store.get('showSide', true);
+
+  $app.innerHTML = `
+  <div class="host ${showSide ? '' : 'noside'}" id="host">
+    <header class="h-top">
+      <div class="h-title"><span class="ic" id="hIcon"></span><h1 id="hName"></h1><span class="pill" id="hRound"></span><span class="pill lock" id="hLock" hidden>🔒 Gesperrt</span></div>
+      <div class="h-code"><span class="net" id="hNet"></span> Code <b>${esc(code)}</b></div>
+    </header>
+    <main class="h-main">
+      <section class="stage" id="stage"></section>
+      <aside class="side">
+        <div class="qr-card" id="sideQr">${qr}<div class="u">${esc(shortUrl)}</div></div>
+        <div class="card players"><h3>Teilnehmende <span id="pCount">0</span></h3><ul id="pList"></ul></div>
+      </aside>
+    </main>
+    <footer class="h-controls">
+      <button class="btn primary" id="reset">↺ Zurücksetzen <kbd>Leertaste</kbd></button>
+      <button class="btn" id="lock">🔒 Sperren <kbd>L</kbd></button>
+      <button class="btn" id="side">▦ QR & Liste <kbd>Q</kbd></button>
+      <button class="btn" id="sound"></button>
+      <button class="btn" id="full">⛶ Vollbild <kbd>F</kbd></button>
+      <select id="themeSel" aria-label="Thema">
+        ${Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${t.icon} ${t.label}</option>`).join('')}
+      </select>
+      <button class="btn" id="close" title="Raum schliessen">✕ Schliessen</button>
+    </footer>
+  </div>`;
+
+  const hostEl = document.getElementById('host');
+  const stage = document.getElementById('stage');
+  const soundBtn = document.getElementById('sound');
+  const renderSound = () => { soundBtn.textContent = store.get('mute', false) ? '🔇 Ton aus' : '🔊 Ton an'; };
+  renderSound();
+
+  // ----- Zustand -----
+  const isOnline = id => [...s.conns].some(c => c.open && c.pid === id);
+  const publicState = () => {
+    const first = room.buzzes[0];
+    return {
+      code, name: room.name, theme: room.theme, round: room.round, locked: room.locked,
+      players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, symbol: p.symbol, online: isOnline(p.id) })),
+      buzzes: room.buzzes.map((b, i) => ({ id: b.id, name: b.name, symbol: b.symbol, place: i + 1, delta: first ? Math.round(b.t - first.t) : 0 })),
+    };
+  };
+  const save = () => {
+    const first = room.buzzes[0];
+    store.set('room_' + code, {
+      code, name: room.name, theme: room.theme, round: room.round, locked: room.locked,
+      players: [...room.players.values()],
+      buzzes: room.buzzes.map(b => ({ id: b.id, name: b.name, symbol: b.symbol, delta: Math.round(b.t - first.t) })),
+    });
+  };
+  const sendTo = (conn, msg) => { try { if (conn.open) conn.send(msg); } catch {} };
+  const broadcast = msg => { for (const c of s.conns) sendTo(c, msg); };
+  const update = () => { if (!s.alive) return; save(); const st = publicState(); broadcast({ t: 'state', state: st }); render(st); };
+  const roomInfo = known => ({ t: 'room', code, name: room.name, theme: room.theme, known,
+    taken: [...room.players.values()].map(p => ({ id: p.id, symbol: p.symbol })) });
+
+  // ----- Nachrichten von Teilnehmenden -----
+  function handle(conn, m) {
+    const t = performance.now(); // Eingangszeit sofort festhalten
+    if (!m || typeof m !== 'object') return;
+    switch (m.t) {
+      case 'hello': {
+        const known = typeof m.pid === 'string' && room.players.has(m.pid);
+        if (known) conn.pid = m.pid;
+        sendTo(conn, roomInfo(known));
+        sendTo(conn, { t: 'state', state: publicState() });
+        if (known) update();
+        break;
+      }
+      case 'join': {
+        const name = clean(m.name, 20), symbol = clean(m.symbol, 16);
+        if (!name || !SYMBOLS.includes(symbol)) return sendTo(conn, { t: 'error', msg: 'Bitte Name und Symbol wählen.' });
+        let p = typeof m.pid === 'string' ? room.players.get(m.pid) : null;
+        if ([...room.players.values()].some(x => x.symbol === symbol && x !== p)) {
+          sendTo(conn, { t: 'error', msg: 'Dieses Symbol ist gerade vergeben worden – bitte ein anderes wählen.' });
+          return sendTo(conn, roomInfo(false));
+        }
+        if (!p) {
+          if (room.players.size >= MAX_PLAYERS) return sendTo(conn, { t: 'error', msg: 'Der Raum ist voll.' });
+          p = { id: newPid(), name, symbol };
+          room.players.set(p.id, p);
+        } else { p.name = name; p.symbol = symbol; }
+        conn.pid = p.id;
+        sendTo(conn, { t: 'joined', pid: p.id });
+        update();
+        break;
+      }
+      case 'buzz': {
+        const p = room.players.get(m.pid);
+        if (!p || conn.pid !== p.id) return sendTo(conn, { t: 'buzzres', ok: false });
+        if (room.locked || m.round !== room.round) return sendTo(conn, { t: 'buzzres', ok: false });
+        let e = room.buzzes.find(b => b.id === p.id);
+        if (!e) {
+          e = { id: p.id, name: p.name, symbol: p.symbol, t };
+          room.buzzes.push(e);
+          if (room.buzzes.length === 1) ding();
+          update();
+        }
+        sendTo(conn, { t: 'buzzres', ok: true, place: room.buzzes.indexOf(e) + 1, delta: Math.round(e.t - room.buzzes[0].t) });
+        break;
+      }
+      case 'leave':
+        if (conn.pid === m.pid && room.players.delete(m.pid)) { conn.pid = null; update(); }
+        break;
+    }
+  }
+
+  // ----- Netzwerk (PeerJS) -----
+  function renderNet() {
+    const el = document.getElementById('hNet');
+    if (!el) return;
+    el.className = 'net ' + (s.online ? 'on' : 'off');
+    el.textContent = s.online ? '● Live' : '○ Verbinde …';
+    if (s.online) connStatus(null);
+    else if (s.netErr === 'unavailable-id') connStatus('Dieser Raum ist noch in einem anderen Tab offen – schliesse ihn dort. Neuer Versuch läuft …');
+    else if (s.netErr) connStatus('Keine Verbindung zum Vermittlungsserver – neuer Versuch läuft …');
+  }
+  function startPeer() {
+    const peer = s.peer = new Peer(PREFIX + code, PEER_OPTS);
+    peer.on('open', () => { if (!s.alive || s.peer !== peer) return; s.online = true; s.netErr = null; renderNet(); });
+    peer.on('connection', conn => {
+      if (!s.alive) return conn.close();
+      s.conns.add(conn);
+      conn.on('data', m => { if (s.alive) handle(conn, m); });
+      conn.on('close', () => { s.conns.delete(conn); if (s.alive && conn.pid) update(); });
+      conn.on('error', () => {});
+    });
+    peer.on('disconnected', () => {
+      if (!s.alive || s.peer !== peer) return;
+      s.online = false; renderNet();
+      setTimeout(() => { if (s.alive && s.peer === peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch {} }, 1500);
+    });
+    peer.on('error', err => {
+      if (!s.alive || s.peer !== peer) return;
+      if (['unavailable-id', 'network', 'server-error', 'socket-error', 'socket-closed', 'invalid-id'].includes(err.type)) {
+        s.online = false; s.netErr = err.type; renderNet();
+        clearTimeout(s.timer);
+        s.timer = setTimeout(() => {
+          if (!s.alive) return;
+          try { peer.destroy(); } catch {}
+          for (const c of s.conns) try { c.close(); } catch {}
+          s.conns.clear();
+          startPeer();
+        }, 3000);
+      }
+    });
+  }
+
+  // ----- Darstellung -----
+  function render(state) {
+    setTheme(state.theme);
+    const t = THEMES[state.theme] || THEMES.klassisch;
+    document.getElementById('hIcon').textContent = t.icon;
+    document.getElementById('hName').textContent = state.name;
+    document.getElementById('hRound').textContent = `Runde ${state.round}`;
+    document.getElementById('hLock').hidden = !state.locked;
+    document.getElementById('lock').innerHTML = state.locked ? '🔓 Freigeben <kbd>L</kbd>' : '🔒 Sperren <kbd>L</kbd>';
+    document.getElementById('themeSel').value = state.theme;
+    document.title = `${state.name} · TeamBuzzer`;
+
+    const buzzed = new Map(state.buzzes.map(b => [b.id, b.place]));
+    document.getElementById('pCount').textContent = state.players.length;
+    document.getElementById('pList').innerHTML = state.players.length
+      ? state.players.map(p => `<li class="${p.online ? '' : 'off'}" title="${p.online ? 'verbunden' : 'getrennt'}">
+          <span class="s">${esc(p.symbol)}</span><span class="n">${esc(p.name)}</span>
+          ${buzzed.has(p.id) ? `<span class="done">#${buzzed.get(p.id)}</span>` : ''}
+          <button class="kick" data-id="${esc(p.id)}" title="Entfernen">✕</button></li>`).join('')
+      : '<li class="muted" style="font-weight:600">Noch niemand da</li>';
+
+    const lobby = state.players.length === 0 && state.buzzes.length === 0;
+    document.getElementById('sideQr').hidden = lobby;
+    if (lobby) {
+      s.lastWinnerKey = null;
+      stage.innerHTML = `
+        <div class="lobby-qr">
+          <div class="qr-card">${qr}</div>
+          <div class="txt">
+            <h2>Scanne den Code und mach mit!</h2>
+            <p>Oder öffne <b>${esc(shortBase)}</b> und gib diesen Code ein:</p>
+            <div class="bigcode">${esc(code)}</div>
+            ${localOnly ? '<p class="warnline">⚠️ Diese Seite läuft nur lokal – Handys können sie nicht öffnen. Lade sie zuerst auf GitHub Pages hoch.</p>' : ''}
+          </div>
+        </div>`;
+    } else if (!state.buzzes.length) {
+      s.lastWinnerKey = null;
+      const online = state.players.filter(p => p.online).length;
+      stage.innerHTML = `
+        <div class="wait ${state.locked ? 'locked' : ''}">
+          <div class="orb">${state.locked ? '🔒' : t.icon}</div>
+          <h2>${state.locked ? 'Buzzer gesperrt' : 'Buzzer sind bereit'}</h2>
+          <p>${online} ${online === 1 ? 'Person' : 'Personen'} verbunden · Stelle jetzt deine Frage</p>
+        </div>`;
+    } else {
+      const w = state.buzzes[0];
+      const key = state.round + ':' + w.id;
+      const isNew = key !== s.lastWinnerKey;
+      s.lastWinnerKey = key;
+      stage.innerHTML = `
+        <div class="winner ${isNew ? 'anim' : ''}">
+          <div class="s">${esc(w.symbol)}</div>
+          <div class="n">${esc(w.name)}</div>
+          <div class="t">war am schnellsten!</div>
+        </div>
+        <div class="rank">
+          ${state.buzzes.map((b, i) => `
+            <div class="row ${i === 0 ? 'first' : ''}" style="animation-delay:${isNew ? 0.25 + i * 0.04 : 0}s">
+              <span class="p">${b.place}.</span><span class="s">${esc(b.symbol)}</span>
+              <span class="n">${esc(b.name)}</span>
+              <span class="d">${i === 0 ? '🏆' : '+' + b.delta.toLocaleString('de-CH') + ' ms'}</span>
+            </div>`).join('')}
+        </div>`;
+    }
+  }
+
+  // ----- Steuerung -----
+  const reset = () => { room.buzzes = []; room.round++; room.locked = false; broadcast({ t: 'reset' }); update(); };
+  const toggleLock = () => { room.locked = !room.locked; update(); };
+  const toggleSide = () => { showSide = !showSide; store.set('showSide', showSide); hostEl.classList.toggle('noside', !showSide); };
+  const toggleFull = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  document.getElementById('reset').onclick = reset;
+  document.getElementById('lock').onclick = toggleLock;
+  document.getElementById('side').onclick = toggleSide;
+  document.getElementById('full').onclick = toggleFull;
+  soundBtn.onclick = () => { store.set('mute', !store.get('mute', false)); renderSound(); unlockAudio(); };
+  document.getElementById('themeSel').onchange = e => { room.theme = e.target.value; store.set('lastTheme', room.theme); update(); };
+  document.getElementById('close').onclick = () => {
+    if (!confirm('Raum wirklich schliessen? Alle Teilnehmenden werden getrennt.')) return;
+    broadcast({ t: 'closed' });
+    store.del('room_' + code); store.del('lastHost');
+    setTimeout(() => navigate(''), 300);
+  };
+  document.getElementById('pList').onclick = e => {
+    const b = e.target.closest('.kick');
+    if (!b) return;
+    const p = room.players.get(b.dataset.id);
+    if (!p || !confirm(`${p.name} aus dem Raum entfernen?`)) return;
+    room.players.delete(p.id);
+    for (const c of s.conns) if (c.pid === p.id) {
+      sendTo(c, { t: 'kicked' }); c.pid = null;
+      setTimeout(() => { try { c.close(); } catch {} }, 300);
+    }
+    update();
+  };
+  hostEl.querySelector('.h-controls').addEventListener('click', e => e.target.closest('button')?.blur());
+  document.addEventListener('pointerdown', unlockAudio, { once: true });
+  document.onkeydown = e => {
+    unlockAudio();
+    if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (e.code === 'Space' || e.code === 'KeyR' || e.code === 'Enter') { e.preventDefault(); reset(); }
+    else if (e.code === 'KeyL') toggleLock();
+    else if (e.code === 'KeyQ') toggleSide();
+    else if (e.code === 'KeyF') toggleFull();
+  };
+
+  render(publicState());
+  renderNet();
+  startPeer();
+}
+
+route();
+
+  </script>
+</body>
+</html>
