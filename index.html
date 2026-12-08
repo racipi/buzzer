@@ -8,6 +8,24 @@
   <meta name="description" content="TeamBuzzer – der Buzzer fürs Teamevent. Beitreten per QR-Code, der Host steuert alles.">
   <title>TeamBuzzer</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔔</text></svg>">
+
+  <script>
+  /* =====================================================================
+     HIER DEINE FIREBASE-ZUGANGSDATEN EINFÜGEN
+     (Firebase-Konsole → Zahnrad → Project settings → Your apps → firebaseConfig)
+     Ersetze die leeren "" durch deine Werte. databaseURL ist Pflicht!
+     ===================================================================== */
+  window.FIREBASE_CONFIG = {
+    apiKey: "",
+    authDomain: "",
+    databaseURL: "",
+    projectId: "",
+    storageBucket: "",
+    messagingSenderId: "",
+    appId: ""
+  };
+  </script>
+
   <style>
 :root {
   --bg1: #17181c; --bg2: #0d0e11; --accent: #ff5a4e; --ink: #fff; --fg: #f4f4f5;
@@ -273,13 +291,15 @@ kbd { font-family: inherit; font-size: .72em; padding: 2px 6px; border-radius: 6
 .net.off { color: #ff8a65; }
 .qr-card svg { width: 100%; height: auto; display: block; }
 
+.steps { line-height: 1.55; padding-left: 1.2em; margin: 16px 0; }
+.steps li { margin-bottom: 8px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; background: var(--card-strong); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
+
   </style>
-  <!-- PeerJS: direkte Verbindung zwischen Host-Browser und Handys (WebRTC) -->
-  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 </head>
 <body>
   <div id="particles" aria-hidden="true"></div>
-  <div id="app"></div>
+  <div id="app"><main class="narrow"><div class="card" style="text-align:center"><div class="spinner"></div><h2 style="margin:14px 0 0">TeamBuzzer lädt …</h2></div></main></div>
   <div id="toast" role="status" aria-live="polite"></div>
   <script>
 // QR-Code-Generator: QRCode for JavaScript, Copyright (c) 2009 Kazuhiko Arase (MIT-Lizenz),
@@ -1553,13 +1573,15 @@ return { QRCode: req('./index'), QRErrorCorrectLevel: req('./QRErrorCorrectLevel
 })();
 
   </script>
-  <script>
-'use strict';
+  <script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import {
+  getDatabase, ref, onValue, set, update, remove, runTransaction, serverTimestamp, onDisconnect,
+} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
+
+window.__tbStarted = true;
 
 // ================= Konfiguration =================
-const PREFIX = 'teambuzzer-v1-';          // Präfix für Peer-IDs auf dem öffentlichen PeerJS-Server
-const PEER_OPTS = { debug: 1 };
-
 const THEMES = {
   advent:      { label: 'Advent',      icon: '🕯️', bg: ['#1f3326', '#0e1a12'], accent: '#e8b94a', ink: '#1d1405', fg: '#fbf5e6', particles: ['✨', '⭐'] },
   weihnachten: { label: 'Weihnachten', icon: '🎄', bg: ['#8a1426', '#3b0610'], accent: '#f3d27a', ink: '#3b0610', fg: '#fff7ef', particles: ['❄️', '✨'] },
@@ -1582,7 +1604,6 @@ const SYMBOLS = [
   '🍕', '🍩', '🍉', '🍓', '🥨', '🧀', '☕', '🧁', '🎸', '🎲', '🎯', '🏆',
   '👑', '🎩', '🎈', '🤖', '👻', '👽', '🧠', '⛄', '🎅', '🦌', '🧦', '🍪',
 ];
-const MAX_PLAYERS = 150;
 
 // ================= Hilfen =================
 const $app = document.getElementById('app');
@@ -1600,7 +1621,7 @@ function randomId(len, alphabet) {
   return Array.from(a, b => alphabet[b % alphabet.length]).join('');
 }
 const newCode = () => randomId(5, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
-const newPid = () => randomId(20, 'abcdefghijklmnopqrstuvwxyz0123456789');
+const newId = () => randomId(20, 'abcdefghijklmnopqrstuvwxyz0123456789');
 
 function qrSvg(text) {
   const qr = new QRLib.QRCode(-1, QRLib.QRErrorCorrectLevel.M);
@@ -1651,11 +1672,46 @@ function cardMessage(icon, title, text, buttons = '') {
   document.getElementById('back').onclick = () => navigate('');
 }
 
+// ================= Firebase =================
+const CFG = window.FIREBASE_CONFIG || {};
+const configured = !!(CFG.apiKey && CFG.databaseURL && CFG.projectId);
+let db = null;
+let fbError = null;
+if (configured) {
+  try { db = getDatabase(initializeApp(CFG)); } catch (e) { fbError = e; console.error(e); }
+}
+const R = path => ref(db, path);
+let connected = false;
+const connListeners = new Set();
+if (db) {
+  onValue(R('.info/connected'), snap => {
+    connected = snap.val() === true;
+    connListeners.forEach(f => { try { f(connected); } catch (e) { console.error(e); } });
+  });
+}
+function onConn(fn) { connListeners.add(fn); fn(connected); return () => connListeners.delete(fn); }
+function dbErrorMessage(err) {
+  console.error(err);
+  return /permission/i.test(String(err && (err.code || err.message)))
+    ? 'Firebase verweigert den Zugriff. Prüfe die Regeln (Rules) deiner Realtime Database – siehe Anleitung.'
+    : 'Fehler bei der Verbindung zu Firebase: ' + (err && err.message ? err.message : err);
+}
+const sortedBuzzes = (room) => {
+  const round = room.state?.round || 1;
+  const list = Object.entries(room.buzzes?.[round] || {})
+    .filter(([, v]) => v && typeof v.t === 'number')
+    .map(([id, v]) => ({ id, t: v.t, name: v.name, symbol: v.symbol }))
+    .sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
+  const first = list[0];
+  return list.map((b, i) => ({ ...b, place: i + 1, delta: first ? b.t - first.t : 0 }));
+};
+
 // ================= Router / Sitzungen =================
 let session = null;
 function endSession() {
   if (!session) return;
   session.alive = false;
+  for (const f of session.offs || []) { try { f(); } catch {} }
   try { session.cleanup && session.cleanup(); } catch {}
   session = null;
 }
@@ -1668,16 +1724,31 @@ function route() {
   endSession();
   document.onkeydown = null;
   connStatus(null);
+  if (!configured || !db) return setupView();
   const qs = new URLSearchParams(location.search);
   const norm = v => (v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const host = norm(qs.get('host')), join = norm(qs.get('r') || qs.get('code'));
-  if ((host || join) && typeof Peer === 'undefined') {
-    setTheme('klassisch');
-    return cardMessage('📡', 'Verbindungsbaustein fehlt', 'Die Seite konnte PeerJS nicht laden. Bitte prüfe die Internetverbindung und lade neu.');
-  }
   if (host) return hostView(host);
   if (join) return joinFlow(join);
   homeView();
+}
+
+// ================= Einrichtung fehlt =================
+function setupView() {
+  setTheme('klassisch');
+  $app.innerHTML = `<main class="narrow" style="max-width:680px"><div class="card">
+    <div style="font-size:44px">🛠️</div>
+    <h2 style="margin:10px 0 8px">Noch ein Schritt: Firebase verbinden</h2>
+    <p class="muted">${fbError ? 'Die Firebase-Zugangsdaten sind fehlerhaft: ' + esc(fbError.message) : 'In dieser Datei sind noch keine Firebase-Zugangsdaten eingetragen.'}</p>
+    <ol class="steps">
+      <li>Auf <b>console.firebase.google.com</b> ein Projekt erstellen (Google Analytics kannst du ausschalten).</li>
+      <li>Links <b>Build → Realtime Database → Create Database</b> → Standort <b>Belgium (europe-west1)</b> → „Start in <b>locked mode</b>“.</li>
+      <li>Im Tab <b>Rules</b> die Regeln aus der Anleitung einfügen und <b>Publish</b> klicken.</li>
+      <li>Zahnrad → <b>Project settings</b> → unten <b>Web-App hinzufügen (&lt;/&gt;)</b> → die Werte aus <code>firebaseConfig</code> kopieren.</li>
+      <li>In <b>index.html</b> ganz oben bei <code>window.FIREBASE_CONFIG</code> einfügen, speichern und neu hochladen.</li>
+    </ol>
+    <p class="muted small">Wichtig: <code>databaseURL</code> muss dabei sein (z. B. https://mein-projekt-default-rtdb.europe-west1.firebasedatabase.app).</p>
+  </div></main>`;
 }
 
 // ================= Startseite =================
@@ -1687,7 +1758,6 @@ function homeView() {
   if (!THEMES[theme]) theme = 'advent';
   setTheme(theme);
   const last = store.get('lastHost');
-  const lastOk = last && store.get('room_' + last.code);
   $app.innerHTML = `
   <main class="home">
     <header class="brand">
@@ -1695,7 +1765,7 @@ function homeView() {
       <h1>TeamBuzzer</h1>
       <p>Der Buzzer fürs Teamevent – die Fragen stellst du selbst.</p>
     </header>
-    ${location.protocol === 'file:' ? `<div class="card warn">⚠️ Die Seite ist lokal als Datei geöffnet. Handys können sie so nicht erreichen – lade sie auf GitHub Pages (oder einen anderen Webspace) hoch.</div>` : ''}
+    ${location.protocol === 'file:' ? `<div class="card warn">⚠️ Die Seite ist lokal als Datei geöffnet. Handys können sie so nicht erreichen – lade sie auf GitHub Pages hoch.</div>` : ''}
     <div class="home-grid">
       <section class="card">
         <h2><span class="num">1</span> Raum beitreten</h2>
@@ -1721,10 +1791,11 @@ function homeView() {
               </button>`).join('')}
           </div>
           <button class="btn primary block" id="createBtn">Raum erstellen</button>
+          <div class="err" id="createErr"></div>
         </form>
       </section>
     </div>
-    ${lastOk ? `<div class="resume"><button class="btn" id="resume">↩︎ Zurück zu deinem Raum <b>${esc(last.code)}</b> · ${esc(last.name)}</button></div>` : ''}
+    ${last && store.get('host_' + last.code) ? `<div class="resume"><button class="btn" id="resume">↩︎ Zurück zu deinem Raum <b>${esc(last.code)}</b> · ${esc(last.name)}</button></div>` : ''}
     <div class="how">
       <div><b>📺</b>Host erstellt einen Raum und zeigt den Bildschirm auf dem Beamer.</div>
       <div><b>📱</b>Alle scannen den QR-Code, wählen Name und Symbol.</div>
@@ -1745,15 +1816,31 @@ function homeView() {
     $app.querySelectorAll('.theme-opt').forEach(x => x.classList.toggle('sel', x === b));
     setTheme(theme);
   });
-  document.getElementById('createForm').onsubmit = e => {
+  document.getElementById('createForm').onsubmit = async e => {
     e.preventDefault();
+    const btn = document.getElementById('createBtn'), err = document.getElementById('createErr');
+    btn.disabled = true; err.textContent = '';
     const name = clean(document.getElementById('roomName').value, 40) || `${THEMES[theme].label}-Buzzer`;
-    const code = newCode();
-    store.set('room_' + code, { code, name, theme, round: 1, locked: false, players: [], buzzes: [] });
-    store.set('lastHost', { code, name });
-    store.set('lastTheme', theme);
+    const hostKey = newId();
     unlockAudio();
-    navigate('?host=' + code);
+    try {
+      let code = null;
+      for (let i = 0; i < 5 && !code; i++) {
+        const c = newCode();
+        const res = await runTransaction(R('rooms/' + c), cur => cur === null
+          ? { meta: { name, theme, hostKey, created: serverTimestamp() }, state: { round: 1, locked: false } }
+          : undefined, { applyLocally: false });
+        if (res.committed) code = c;
+      }
+      if (!code) throw new Error('Kein freier Raum-Code gefunden.');
+      store.set('host_' + code, hostKey);
+      store.set('lastHost', { code, name });
+      store.set('lastTheme', theme);
+      navigate('?host=' + code);
+    } catch (ex) {
+      err.textContent = dbErrorMessage(ex);
+      btn.disabled = false;
+    }
   };
   const resume = document.getElementById('resume');
   if (resume) resume.onclick = () => navigate('?host=' + last.code);
@@ -1762,170 +1849,99 @@ function homeView() {
 // ================= Teilnehmende =================
 function joinFlow(code) {
   document.title = 'Beitreten · TeamBuzzer';
-  setTheme(currentTheme || 'klassisch');
-  const s = session = {
-    alive: true, code, peer: null, conn: null, timer: null, room: null, state: null,
-    view: null, editing: false, failures: 0, everConnected: false, pending: false, pendingRound: null,
-  };
-  s.cleanup = () => {
-    clearTimeout(s.timer);
-    try { s.conn && s.conn.close(); } catch {}
-    try { s.peer && s.peer.destroy(); } catch {}
-    document.removeEventListener('visibilitychange', s.onVis);
-  };
-  s.onVis = () => {
-    if (document.visibilityState === 'visible' && s.alive && !(s.conn && s.conn.open)) retry(s, 100);
-  };
-  document.addEventListener('visibilitychange', s.onVis);
-  showConnecting(s, 'Verbinde mit Raum …');
-  startPeer(s);
+  const s = session = { alive: true, code, room: null, view: null, editing: false, pending: false, pendingRound: null, offs: [], everLoaded: false, presenceFor: null };
+  showConnecting(s);
+  const loadTimer = setTimeout(() => { if (s.alive && !s.everLoaded) showConnecting(s, 'Die Verbindung zu Firebase dauert ungewöhnlich lange. Prüfe die Internetverbindung.'); }, 8000);
+  s.offs.push(() => clearTimeout(loadTimer));
+
+  s.offs.push(onValue(R('rooms/' + code), snap => {
+    if (!s.alive) return;
+    s.everLoaded = true;
+    const room = snap.val();
+    s.room = room;
+    if (!room || !room.meta) {
+      if (s.view === 'buzzer' || s.view === 'form') {
+        store.del('pid_' + code);
+        toast('Der Host hat den Raum geschlossen.');
+        return navigate('');
+      }
+      s.view = 'missing';
+      setTheme('klassisch');
+      return cardMessage('🤷', 'Raum nicht gefunden', `Den Raum <b>${esc(code)}</b> gibt es nicht (mehr). Prüfe den Code auf dem Bildschirm.`);
+    }
+    if (room.closed) { store.del('pid_' + code); toast('Der Host hat den Raum geschlossen.'); return navigate(''); }
+    setTheme(room.meta.theme);
+    const pid = store.get('pid_' + code);
+    const me = pid && room.players && room.players[pid];
+    if (me && !s.editing) {
+      ensurePresence(s, pid);
+      if (s.view !== 'buzzer') showBuzzer(s); else renderBuzzer(s);
+    } else {
+      if (pid && !me && s.view === 'buzzer') { toast('Du wurdest aus dem Raum entfernt.'); }
+      if (pid && !me) { store.del('pid_' + code); stopPresence(s); }
+      if (s.view !== 'form') showJoinForm(s); else updateTaken(s);
+    }
+  }, err => { if (s.alive) cardMessage('⚠️', 'Keine Verbindung', esc(dbErrorMessage(err))); }));
+
+  s.offs.push(onConn(ok => {
+    if (!s.alive) return;
+    connStatus(ok || !s.everLoaded ? null : 'Verbindung wird wiederhergestellt …');
+    if (ok && s.presenceFor) writePresence(s, s.presenceFor);
+  }));
+  s.cleanup = () => stopPresence(s);
 }
 
-function showConnecting(s, text, hint = '') {
+function ensurePresence(s, pid) {
+  if (s.presenceFor === pid) return;
+  s.presenceFor = pid;
+  if (connected) writePresence(s, pid);
+}
+function writePresence(s, pid) {
+  const r = R(`rooms/${s.code}/presence/${pid}`);
+  onDisconnect(r).remove().then(() => { if (s.alive && s.presenceFor === pid) set(r, true); }).catch(() => {});
+}
+function stopPresence(s) {
+  if (!s.presenceFor) return;
+  const r = R(`rooms/${s.code}/presence/${s.presenceFor}`);
+  s.presenceFor = null;
+  try { onDisconnect(r).cancel(); } catch {}
+  remove(r).catch(() => {});
+}
+
+function showConnecting(s, hint = '') {
   s.view = 'connecting';
+  setTheme(currentTheme || 'klassisch');
   $app.innerHTML = `<main class="narrow"><div class="card" style="text-align:center">
     <div class="spinner"></div>
-    <h2 style="margin:14px 0 6px">${esc(text)}</h2>
+    <h2 style="margin:14px 0 6px">Verbinde mit Raum …</h2>
     <p class="muted">Raum <b>${esc(s.code)}</b></p>
-    ${hint ? `<p class="muted small">${hint}</p>` : ''}
+    ${hint ? `<p class="muted small">${esc(hint)}</p>` : ''}
     <button class="btn block" id="back">Zur Startseite</button></div></main>`;
   document.getElementById('back').onclick = () => navigate('');
 }
 
-function startPeer(s) {
-  const peer = s.peer = new Peer(PEER_OPTS);
-  peer.on('open', () => { if (s.alive && s.peer === peer) openConn(s); });
-  peer.on('disconnected', () => {
-    setTimeout(() => { if (s.alive && s.peer === peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch {} }, 1500);
-  });
-  peer.on('error', err => {
-    if (!s.alive || s.peer !== peer) return;
-    if (err.type === 'peer-unavailable') {
-      s.conn = null;
-      if (s.everConnected) connStatus('Host ist offline – warte …');
-      else showConnecting(s, 'Raum nicht gefunden', 'Prüfe den Code. Falls er stimmt: Der Host hat den Raum gerade nicht offen. Wir versuchen es automatisch weiter …');
-      retry(s, 3000);
-    } else if (['network', 'server-error', 'socket-error', 'socket-closed', 'browser-incompatible'].includes(err.type)) {
-      if (s.everConnected) connStatus('Verbindung wird wiederhergestellt …');
-      retry(s, 3000, true);
-    }
-  });
-}
-
-function retry(s, ms, newPeer) {
-  clearTimeout(s.timer);
-  s.timer = setTimeout(() => {
-    if (!s.alive) return;
-    const p = s.peer;
-    if (!newPeer && p && p.open && !p.destroyed && !p.disconnected) openConn(s);
-    else { try { p && p.destroy(); } catch {} startPeer(s); }
-  }, ms);
-}
-
-function openConn(s) {
-  if (s.conn) { const old = s.conn; s.conn = null; try { old.close(); } catch {} }
-  const conn = s.conn = s.peer.connect(PREFIX + s.code, { serialization: 'json', reliable: true });
-  const timeout = setTimeout(() => {
-    if (!s.alive || s.conn !== conn || conn.open) return;
-    s.failures++;
-    s.conn = null; try { conn.close(); } catch {}
-    const hint = 'Die direkte Verbindung klappt nicht. Tipp: WLAN aus- und mobile Daten einschalten (oder umgekehrt).';
-    if (s.everConnected) connStatus('Verbindung wird wiederhergestellt …');
-    else showConnecting(s, 'Verbinde mit Raum …', s.failures >= 2 ? hint : '');
-    retry(s, 500, s.failures % 2 === 0);
-  }, 12000);
-  conn.on('open', () => {
-    clearTimeout(timeout);
-    if (!s.alive || s.conn !== conn) return;
-    s.failures = 0; s.everConnected = true;
-    connStatus(null);
-    conn.send({ t: 'hello', pid: store.get('pid_' + s.code) });
-  });
-  conn.on('data', msg => { if (s.alive && s.conn === conn && msg && typeof msg === 'object') onHostMsg(s, msg); });
-  conn.on('close', () => {
-    clearTimeout(timeout);
-    if (!s.alive || s.conn !== conn) return;
-    s.conn = null;
-    connStatus('Verbindung wird wiederhergestellt …');
-    retry(s, 1500);
-  });
-  conn.on('error', () => {});
-}
-const send = (s, msg) => { if (s.conn && s.conn.open) { s.conn.send(msg); return true; } return false; };
-
-function onHostMsg(s, m) {
-  switch (m.t) {
-    case 'room':
-      s.room = m;
-      setTheme(m.theme);
-      if (m.known && !s.editing) { if (s.view !== 'buzzer') showBuzzer(s); }
-      else {
-        if (!m.known) store.del('pid_' + s.code);
-        if (s.view !== 'form') showJoinForm(s); else updateTaken(s);
-      }
-      break;
-    case 'joined':
-      store.set('pid_' + s.code, m.pid);
-      s.editing = false;
-      showBuzzer(s);
-      break;
-    case 'error': {
-      const err = document.getElementById('err');
-      if (err) err.textContent = m.msg;
-      const go = document.getElementById('go'); if (go) go.disabled = false;
-      break;
-    }
-    case 'state':
-      s.state = m.state;
-      setTheme(m.state.theme);
-      if (s.room) { s.room.name = m.state.name; s.room.taken = m.state.players.map(p => ({ id: p.id, symbol: p.symbol })); }
-      if (s.view === 'form') updateTaken(s);
-      if (s.view === 'buzzer') renderBuzzer(s);
-      break;
-    case 'buzzres':
-      s.pending = false;
-      if (m.ok && s.state && s.state.round === s.pendingRound) {
-        const pid = store.get('pid_' + s.code);
-        if (!s.state.buzzes.some(b => b.id === pid)) {
-          const me = s.state.players.find(p => p.id === pid) || {};
-          s.state.buzzes = [...s.state.buzzes, { ...me, id: pid, place: m.place, delta: m.delta }].sort((a, b) => a.place - b.place);
-        }
-      }
-      if (s.view === 'buzzer') renderBuzzer(s);
-      break;
-    case 'reset':
-      s.pending = false;
-      if (navigator.vibrate) navigator.vibrate([15, 40, 15]);
-      break;
-    case 'kicked':
-      store.del('pid_' + s.code);
-      s.editing = false;
-      toast('Du wurdest vom Host entfernt.');
-      break;
-    case 'closed':
-      store.del('pid_' + s.code);
-      toast('Der Host hat den Raum geschlossen.');
-      navigate('');
-      break;
-  }
+function takenSymbols(s, exceptPid) {
+  const taken = new Set();
+  for (const [id, p] of Object.entries(s.room?.players || {})) if (id !== exceptPid && p && p.symbol) taken.add(p.symbol);
+  return taken;
 }
 
 function showJoinForm(s) {
   s.view = 'form';
   const room = s.room;
-  const myPid = s.editing ? store.get('pid_' + s.code) : null;
-  const t = THEMES[room.theme] || THEMES.klassisch;
-  const me = s.editing && s.state ? s.state.players.find(p => p.id === myPid) : null;
-  const taken = new Set((room.taken || []).filter(x => x.id !== myPid).map(x => x.symbol));
+  const myPid = store.get('pid_' + s.code);
+  const me = s.editing && myPid ? room.players?.[myPid] : null;
+  const t = THEMES[room.meta.theme] || THEMES.klassisch;
+  const taken = takenSymbols(s, me ? myPid : null);
   let symbol = me ? me.symbol : store.get('symbol');
-  if (!symbol || taken.has(symbol)) symbol = SYMBOLS.find(x => !taken.has(x));
+  if (!symbol || taken.has(symbol) || !SYMBOLS.includes(symbol)) symbol = SYMBOLS.find(x => !taken.has(x));
   s.formSymbol = symbol;
 
   $app.innerHTML = `
   <main class="narrow">
     <div class="room-head">
       <div class="icon">${t.icon}</div>
-      <h1>${esc(room.name)}</h1>
+      <h1>${esc(room.meta.name)}</h1>
       <p>Raum ${esc(s.code)}</p>
     </div>
     <form class="card" id="jf">
@@ -1948,24 +1964,40 @@ function showJoinForm(s) {
   });
   const cancel = document.getElementById('cancel');
   if (cancel) cancel.onclick = () => { s.editing = false; showBuzzer(s); };
-  document.getElementById('jf').onsubmit = e => {
+  document.getElementById('jf').onsubmit = async e => {
     e.preventDefault();
     const name = clean(nameEl.value, 20);
-    const err = document.getElementById('err');
+    const err = document.getElementById('err'), go = document.getElementById('go');
     if (!name) { err.textContent = 'Bitte gib einen Namen ein.'; nameEl.focus(); return; }
     if (!s.formSymbol) { err.textContent = 'Bitte wähle ein Symbol.'; return; }
-    if (!send(s, { t: 'join', pid: store.get('pid_' + s.code), name, symbol: s.formSymbol })) {
-      err.textContent = 'Keine Verbindung zum Host – kurz warten und nochmal versuchen.'; return;
+    go.disabled = true; err.textContent = '';
+    const symbol = s.formSymbol, idx = SYMBOLS.indexOf(symbol);
+    const pid = store.get('pid_' + s.code) || newId();
+    const oldSymbol = s.room?.players?.[pid]?.symbol;
+    try {
+      // Symbol reservieren (jedes Symbol nur einmal pro Raum)
+      const res = await runTransaction(R(`rooms/${s.code}/symbols/${idx}`), cur => (cur === null || cur === pid) ? pid : undefined, { applyLocally: false });
+      if (!res.committed) {
+        err.textContent = 'Dieses Symbol wurde gerade vergeben – bitte ein anderes wählen.';
+        go.disabled = false;
+        return;
+      }
+      const upd = { [`players/${pid}`]: { name, symbol, joined: serverTimestamp() } };
+      if (oldSymbol && oldSymbol !== symbol) upd[`symbols/${SYMBOLS.indexOf(oldSymbol)}`] = null;
+      store.set('pid_' + s.code, pid);
+      store.set('name', name); store.set('symbol', symbol);
+      s.editing = false;
+      await update(R('rooms/' + s.code), upd);
+    } catch (ex) {
+      err.textContent = dbErrorMessage(ex);
+      go.disabled = false;
     }
-    err.textContent = '';
-    document.getElementById('go').disabled = true;
-    store.set('name', name); store.set('symbol', s.formSymbol);
   };
 }
 
 function updateTaken(s) {
   const myPid = s.editing ? store.get('pid_' + s.code) : null;
-  const taken = new Set((s.room.taken || []).filter(x => x.id !== myPid).map(x => x.symbol));
+  const taken = takenSymbols(s, myPid);
   $app.querySelectorAll('.sym').forEach(b => {
     const isTaken = taken.has(b.dataset.s);
     b.disabled = isTaken;
@@ -1991,37 +2023,50 @@ function showBuzzer(s) {
   </div>`;
   const btn = document.getElementById('buzzer');
   const buzz = () => {
-    const st = s.state, pid = store.get('pid_' + s.code);
-    if (!st || s.pending || st.locked || st.buzzes.some(b => b.id === pid)) return;
-    if (!send(s, { t: 'buzz', pid, round: st.round })) { toast('Keine Verbindung – gleich nochmal drücken!'); return; }
-    s.pending = true; s.pendingRound = st.round;
+    const room = s.room, pid = store.get('pid_' + s.code);
+    if (!room || !pid || s.pending) return;
+    const round = room.state?.round || 1;
+    if (room.state?.locked || room.buzzes?.[round]?.[pid]) return;
+    const me = room.players?.[pid] || {};
+    s.pending = true; s.pendingRound = round;
     if (navigator.vibrate) navigator.vibrate(35);
     renderBuzzer(s);
+    // Der Zeitstempel wird vom Firebase-Server beim Eintreffen gesetzt – für alle gleich fair.
+    set(R(`rooms/${s.code}/buzzes/${round}/${pid}`), { t: serverTimestamp(), name: me.name || '', symbol: me.symbol || '' })
+      .catch(ex => toast(dbErrorMessage(ex)))
+      .finally(() => { s.pending = false; if (s.alive && s.view === 'buzzer') renderBuzzer(s); });
   };
   btn.addEventListener('pointerdown', e => { e.preventDefault(); buzz(); });
   btn.addEventListener('contextmenu', e => e.preventDefault());
   document.onkeydown = e => { if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && s.view === 'buzzer') { e.preventDefault(); buzz(); } };
   document.getElementById('edit').onclick = () => { s.editing = true; showJoinForm(s); };
-  document.getElementById('leave').onclick = () => {
-    send(s, { t: 'leave', pid: store.get('pid_' + s.code) });
+  document.getElementById('leave').onclick = async () => {
+    const pid = store.get('pid_' + s.code);
+    const sym = s.room?.players?.[pid]?.symbol;
+    stopPresence(s);
     store.del('pid_' + s.code);
-    setTimeout(() => navigate(''), 150);
+    const upd = { [`players/${pid}`]: null };
+    if (sym) upd[`symbols/${SYMBOLS.indexOf(sym)}`] = null;
+    try { await update(R('rooms/' + s.code), upd); } catch {}
+    navigate('');
   };
   renderBuzzer(s);
 }
 
 function renderBuzzer(s) {
-  const st = s.state;
+  const room = s.room;
   const btn = document.getElementById('buzzer');
-  if (!btn) return;
+  if (!btn || !room) return;
+  setTheme(room.meta.theme);
   const lbl = document.getElementById('lbl'), status = document.getElementById('status');
-  if (!st) { btn.className = 'buzzer locked'; lbl.innerHTML = '<span>…</span>'; status.innerHTML = '<span class="muted">Verbinde …</span>'; return; }
   const pid = store.get('pid_' + s.code);
-  const me = st.players.find(p => p.id === pid);
+  const me = room.players?.[pid];
   if (me) { document.getElementById('meS').textContent = me.symbol; document.getElementById('meN').textContent = me.name; }
-  document.getElementById('room').textContent = st.name;
-  const mine = st.buzzes.find(b => b.id === pid);
-  const first = st.buzzes[0];
+  document.getElementById('room').textContent = room.meta.name;
+  const buzzes = sortedBuzzes(room);
+  const mine = buzzes.find(b => b.id === pid);
+  const first = buzzes[0];
+  const locked = !!room.state?.locked;
   btn.className = 'buzzer';
   if (mine) {
     btn.classList.add('pressed');
@@ -2033,7 +2078,7 @@ function renderBuzzer(s) {
     btn.classList.add('pressed');
     lbl.innerHTML = '<span>…</span>';
     status.innerHTML = '';
-  } else if (st.locked) {
+  } else if (locked) {
     btn.classList.add('locked');
     lbl.innerHTML = '<span>🔒</span>';
     status.innerHTML = 'Gesperrt – warte auf den Host';
@@ -2044,6 +2089,8 @@ function renderBuzzer(s) {
       ? `${esc(first.symbol)} ${esc(first.name)} war schneller!<br><span class="muted">Du kannst trotzdem noch drücken.</span>`
       : '<span class="muted">Bereit? Warte auf die Frage …</span>';
   }
+  if (s.lastRound !== undefined && s.lastRound !== room.state?.round && navigator.vibrate) navigator.vibrate([15, 40, 15]);
+  s.lastRound = room.state?.round;
 }
 
 // ================= Host =================
@@ -2069,26 +2116,15 @@ function ding() {
 }
 
 function hostView(code) {
-  const saved = store.get('room_' + code);
-  if (!saved) {
-    setTheme('klassisch');
-    cardMessage('🔐', 'Kein Host-Zugang',
-      'Dieser Raum wurde in einem anderen Browser erstellt oder bereits geschlossen. Erstelle einen neuen Raum oder tritt als Teilnehmer bei.',
-      `<button class="btn primary block" id="asPlayer">Als Teilnehmer beitreten</button>`);
-    document.getElementById('asPlayer').onclick = () => navigate('?r=' + code);
-    return;
+  document.title = 'Host · TeamBuzzer';
+  // Host-Link mit Schlüssel (#schluessel) übernehmen
+  if (location.hash.length > 10) {
+    store.set('host_' + code, location.hash.slice(1));
+    history.replaceState({}, '', BASE + location.search);
   }
-  // Raumzustand wiederherstellen (z. B. nach Neuladen)
-  const now = performance.now();
-  const maxD = Math.max(0, ...(saved.buzzes || []).map(b => b.delta || 0));
-  const room = {
-    code, name: saved.name, theme: saved.theme, round: saved.round || 1, locked: !!saved.locked,
-    players: new Map((saved.players || []).map(p => [p.id, p])),
-    buzzes: (saved.buzzes || []).map(b => ({ ...b, t: now - maxD + (b.delta || 0) })),
-  };
-  const s = session = { alive: true, code, room, conns: new Set(), peer: null, online: false, netErr: null, timer: null, lastWinnerKey: null };
-  s.cleanup = () => { clearTimeout(s.timer); try { s.peer && s.peer.destroy(); } catch {} };
-  store.set('lastHost', { code, name: room.name });
+  const hostKey = store.get('host_' + code);
+  const s = session = { alive: true, code, room: null, offs: [], lastWinnerKey: null, lastCount: null, lastRound: null, built: false };
+  showLoading();
 
   const joinUrl = joinUrlFor(code);
   const shortUrl = joinUrl.replace(/^https?:\/\//, '');
@@ -2097,176 +2133,160 @@ function hostView(code) {
   const localOnly = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   let showSide = store.get('showSide', true);
 
-  $app.innerHTML = `
-  <div class="host ${showSide ? '' : 'noside'}" id="host">
-    <header class="h-top">
-      <div class="h-title"><span class="ic" id="hIcon"></span><h1 id="hName"></h1><span class="pill" id="hRound"></span><span class="pill lock" id="hLock" hidden>🔒 Gesperrt</span></div>
-      <div class="h-code"><span class="net" id="hNet"></span> Code <b>${esc(code)}</b></div>
-    </header>
-    <main class="h-main">
-      <section class="stage" id="stage"></section>
-      <aside class="side">
-        <div class="qr-card" id="sideQr">${qr}<div class="u">${esc(shortUrl)}</div></div>
-        <div class="card players"><h3>Teilnehmende <span id="pCount">0</span></h3><ul id="pList"></ul></div>
-      </aside>
-    </main>
-    <footer class="h-controls">
-      <button class="btn primary" id="reset">↺ Zurücksetzen <kbd>Leertaste</kbd></button>
-      <button class="btn" id="lock">🔒 Sperren <kbd>L</kbd></button>
-      <button class="btn" id="side">▦ QR & Liste <kbd>Q</kbd></button>
-      <button class="btn" id="sound"></button>
-      <button class="btn" id="full">⛶ Vollbild <kbd>F</kbd></button>
-      <select id="themeSel" aria-label="Thema">
-        ${Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${t.icon} ${t.label}</option>`).join('')}
-      </select>
-      <button class="btn" id="close" title="Raum schliessen">✕ Schliessen</button>
-    </footer>
-  </div>`;
+  function showLoading() {
+    setTheme(currentTheme || 'klassisch');
+    $app.innerHTML = `<main class="narrow"><div class="card" style="text-align:center"><div class="spinner"></div><h2 style="margin:14px 0 0">Lade Raum ${esc(code)} …</h2></div></main>`;
+  }
 
-  const hostEl = document.getElementById('host');
-  const stage = document.getElementById('stage');
-  const soundBtn = document.getElementById('sound');
-  const renderSound = () => { soundBtn.textContent = store.get('mute', false) ? '🔇 Ton aus' : '🔊 Ton an'; };
-  renderSound();
-
-  // ----- Zustand -----
-  const isOnline = id => [...s.conns].some(c => c.open && c.pid === id);
-  const publicState = () => {
-    const first = room.buzzes[0];
-    return {
-      code, name: room.name, theme: room.theme, round: room.round, locked: room.locked,
-      players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, symbol: p.symbol, online: isOnline(p.id) })),
-      buzzes: room.buzzes.map((b, i) => ({ id: b.id, name: b.name, symbol: b.symbol, place: i + 1, delta: first ? Math.round(b.t - first.t) : 0 })),
-    };
-  };
-  const save = () => {
-    const first = room.buzzes[0];
-    store.set('room_' + code, {
-      code, name: room.name, theme: room.theme, round: room.round, locked: room.locked,
-      players: [...room.players.values()],
-      buzzes: room.buzzes.map(b => ({ id: b.id, name: b.name, symbol: b.symbol, delta: Math.round(b.t - first.t) })),
-    });
-  };
-  const sendTo = (conn, msg) => { try { if (conn.open) conn.send(msg); } catch {} };
-  const broadcast = msg => { for (const c of s.conns) sendTo(c, msg); };
-  const update = () => { if (!s.alive) return; save(); const st = publicState(); broadcast({ t: 'state', state: st }); render(st); };
-  const roomInfo = known => ({ t: 'room', code, name: room.name, theme: room.theme, known,
-    taken: [...room.players.values()].map(p => ({ id: p.id, symbol: p.symbol })) });
-
-  // ----- Nachrichten von Teilnehmenden -----
-  function handle(conn, m) {
-    const t = performance.now(); // Eingangszeit sofort festhalten
-    if (!m || typeof m !== 'object') return;
-    switch (m.t) {
-      case 'hello': {
-        const known = typeof m.pid === 'string' && room.players.has(m.pid);
-        if (known) conn.pid = m.pid;
-        sendTo(conn, roomInfo(known));
-        sendTo(conn, { t: 'state', state: publicState() });
-        if (known) update();
-        break;
-      }
-      case 'join': {
-        const name = clean(m.name, 20), symbol = clean(m.symbol, 16);
-        if (!name || !SYMBOLS.includes(symbol)) return sendTo(conn, { t: 'error', msg: 'Bitte Name und Symbol wählen.' });
-        let p = typeof m.pid === 'string' ? room.players.get(m.pid) : null;
-        if ([...room.players.values()].some(x => x.symbol === symbol && x !== p)) {
-          sendTo(conn, { t: 'error', msg: 'Dieses Symbol ist gerade vergeben worden – bitte ein anderes wählen.' });
-          return sendTo(conn, roomInfo(false));
-        }
-        if (!p) {
-          if (room.players.size >= MAX_PLAYERS) return sendTo(conn, { t: 'error', msg: 'Der Raum ist voll.' });
-          p = { id: newPid(), name, symbol };
-          room.players.set(p.id, p);
-        } else { p.name = name; p.symbol = symbol; }
-        conn.pid = p.id;
-        sendTo(conn, { t: 'joined', pid: p.id });
-        update();
-        break;
-      }
-      case 'buzz': {
-        const p = room.players.get(m.pid);
-        if (!p || conn.pid !== p.id) return sendTo(conn, { t: 'buzzres', ok: false });
-        if (room.locked || m.round !== room.round) return sendTo(conn, { t: 'buzzres', ok: false });
-        let e = room.buzzes.find(b => b.id === p.id);
-        if (!e) {
-          e = { id: p.id, name: p.name, symbol: p.symbol, t };
-          room.buzzes.push(e);
-          if (room.buzzes.length === 1) ding();
-          update();
-        }
-        sendTo(conn, { t: 'buzzres', ok: true, place: room.buzzes.indexOf(e) + 1, delta: Math.round(e.t - room.buzzes[0].t) });
-        break;
-      }
-      case 'leave':
-        if (conn.pid === m.pid && room.players.delete(m.pid)) { conn.pid = null; update(); }
-        break;
+  s.offs.push(onValue(R('rooms/' + code), snap => {
+    if (!s.alive) return;
+    const room = snap.val();
+    if (!room || !room.meta) {
+      if (s.built) { toast('Der Raum wurde geschlossen.'); store.del('lastHost'); return navigate(''); }
+      setTheme('klassisch');
+      store.del('host_' + code);
+      if (store.get('lastHost')?.code === code) store.del('lastHost');
+      return cardMessage('🤷', 'Raum nicht gefunden', 'Diesen Raum gibt es nicht (mehr). Erstelle auf der Startseite einen neuen.');
     }
-  }
+    if (room.meta.hostKey !== hostKey) {
+      setTheme(room.meta.theme);
+      cardMessage('🔐', 'Kein Host-Zugang',
+        'Dieser Raum wurde in einem anderen Browser erstellt. Öffne dort den Host-Link (🔗) oder tritt als Teilnehmer bei.',
+        `<button class="btn primary block" id="asPlayer">Als Teilnehmer beitreten</button>`);
+      document.getElementById('asPlayer').onclick = () => navigate('?r=' + code);
+      endSession();
+      return;
+    }
+    s.room = room;
+    if (!s.built) build();
+    render();
+  }, err => { if (s.alive) cardMessage('⚠️', 'Keine Verbindung', esc(dbErrorMessage(err))); }));
 
-  // ----- Netzwerk (PeerJS) -----
-  function renderNet() {
+  s.offs.push(onConn(ok => {
+    if (!s.alive) return;
     const el = document.getElementById('hNet');
-    if (!el) return;
-    el.className = 'net ' + (s.online ? 'on' : 'off');
-    el.textContent = s.online ? '● Live' : '○ Verbinde …';
-    if (s.online) connStatus(null);
-    else if (s.netErr === 'unavailable-id') connStatus('Dieser Raum ist noch in einem anderen Tab offen – schliesse ihn dort. Neuer Versuch läuft …');
-    else if (s.netErr) connStatus('Keine Verbindung zum Vermittlungsserver – neuer Versuch läuft …');
-  }
-  function startPeer() {
-    const peer = s.peer = new Peer(PREFIX + code, PEER_OPTS);
-    peer.on('open', () => { if (!s.alive || s.peer !== peer) return; s.online = true; s.netErr = null; renderNet(); });
-    peer.on('connection', conn => {
-      if (!s.alive) return conn.close();
-      s.conns.add(conn);
-      conn.on('data', m => { if (s.alive) handle(conn, m); });
-      conn.on('close', () => { s.conns.delete(conn); if (s.alive && conn.pid) update(); });
-      conn.on('error', () => {});
-    });
-    peer.on('disconnected', () => {
-      if (!s.alive || s.peer !== peer) return;
-      s.online = false; renderNet();
-      setTimeout(() => { if (s.alive && s.peer === peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch {} }, 1500);
-    });
-    peer.on('error', err => {
-      if (!s.alive || s.peer !== peer) return;
-      if (['unavailable-id', 'network', 'server-error', 'socket-error', 'socket-closed', 'invalid-id'].includes(err.type)) {
-        s.online = false; s.netErr = err.type; renderNet();
-        clearTimeout(s.timer);
-        s.timer = setTimeout(() => {
-          if (!s.alive) return;
-          try { peer.destroy(); } catch {}
-          for (const c of s.conns) try { c.close(); } catch {}
-          s.conns.clear();
-          startPeer();
-        }, 3000);
-      }
-    });
+    if (el) { el.className = 'net ' + (ok ? 'on' : 'off'); el.textContent = ok ? '● Live' : '○ Verbinde …'; }
+    connStatus(ok || !s.built ? null : 'Verbindung zu Firebase unterbrochen – wird wiederhergestellt …');
+  }));
+
+  const write = (upd) => update(R('rooms/' + code), upd).catch(ex => toast(dbErrorMessage(ex)));
+
+  function build() {
+    s.built = true;
+    store.set('lastHost', { code, name: s.room.meta.name });
+    $app.innerHTML = `
+    <div class="host ${showSide ? '' : 'noside'}" id="host">
+      <header class="h-top">
+        <div class="h-title"><span class="ic" id="hIcon"></span><h1 id="hName"></h1><span class="pill" id="hRound"></span><span class="pill lock" id="hLock" hidden>🔒 Gesperrt</span></div>
+        <div class="h-code"><span class="net ${connected ? 'on' : 'off'}" id="hNet">${connected ? '● Live' : '○ Verbinde …'}</span> Code <b>${esc(code)}</b></div>
+      </header>
+      <main class="h-main">
+        <section class="stage" id="stage"></section>
+        <aside class="side">
+          <div class="qr-card" id="sideQr">${qr}<div class="u">${esc(shortUrl)}</div></div>
+          <div class="card players"><h3>Teilnehmende <span id="pCount">0</span></h3><ul id="pList"></ul></div>
+        </aside>
+      </main>
+      <footer class="h-controls">
+        <button class="btn primary" id="reset">↺ Zurücksetzen <kbd>Leertaste</kbd></button>
+        <button class="btn" id="lock">🔒 Sperren <kbd>L</kbd></button>
+        <button class="btn" id="side">▦ QR & Liste <kbd>Q</kbd></button>
+        <button class="btn" id="sound"></button>
+        <button class="btn" id="full">⛶ Vollbild <kbd>F</kbd></button>
+        <select id="themeSel" aria-label="Thema">
+          ${Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${t.icon} ${t.label}</option>`).join('')}
+        </select>
+        <button class="btn" id="copy" title="Host-Link kopieren, um den Raum auf einem anderen Gerät zu steuern">🔗 Host-Link</button>
+        <button class="btn" id="close" title="Raum schliessen">✕ Schliessen</button>
+      </footer>
+    </div>`;
+
+    const hostEl = document.getElementById('host');
+    const soundBtn = document.getElementById('sound');
+    const renderSound = () => { soundBtn.textContent = store.get('mute', false) ? '🔇 Ton aus' : '🔊 Ton an'; };
+    renderSound();
+
+    const reset = () => write({ 'state/round': (s.room.state?.round || 1) + 1, 'state/locked': false, buzzes: null });
+    const toggleLock = () => write({ 'state/locked': !s.room.state?.locked });
+    const toggleSide = () => { showSide = !showSide; store.set('showSide', showSide); hostEl.classList.toggle('noside', !showSide); };
+    const toggleFull = () => {
+      if (document.fullscreenElement) document.exitFullscreen?.();
+      else document.documentElement.requestFullscreen?.().catch(() => {});
+    };
+    document.getElementById('reset').onclick = reset;
+    document.getElementById('lock').onclick = toggleLock;
+    document.getElementById('side').onclick = toggleSide;
+    document.getElementById('full').onclick = toggleFull;
+    soundBtn.onclick = () => { store.set('mute', !store.get('mute', false)); renderSound(); unlockAudio(); };
+    document.getElementById('themeSel').onchange = e => { store.set('lastTheme', e.target.value); write({ 'meta/theme': e.target.value }); };
+    document.getElementById('copy').onclick = async () => {
+      const link = `${BASE}?host=${code}#${hostKey}`;
+      try { await navigator.clipboard.writeText(link); toast('Host-Link kopiert – nicht weitergeben!'); }
+      catch { prompt('Host-Link (geheim halten):', link); }
+    };
+    document.getElementById('close').onclick = async () => {
+      if (!confirm('Raum wirklich schliessen? Alle Teilnehmenden werden getrennt.')) return;
+      endSession();
+      store.del('host_' + code); store.del('lastHost');
+      try { await remove(R('rooms/' + code)); } catch (ex) { toast(dbErrorMessage(ex)); }
+      navigate('');
+    };
+    document.getElementById('pList').onclick = e => {
+      const b = e.target.closest('.kick');
+      if (!b) return;
+      const p = s.room.players?.[b.dataset.id];
+      if (!p || !confirm(`${p.name} aus dem Raum entfernen?`)) return;
+      const upd = { [`players/${b.dataset.id}`]: null, [`presence/${b.dataset.id}`]: null };
+      if (SYMBOLS.includes(p.symbol)) upd[`symbols/${SYMBOLS.indexOf(p.symbol)}`] = null;
+      write(upd);
+    };
+    hostEl.querySelector('.h-controls').addEventListener('click', e => e.target.closest('button')?.blur());
+    document.addEventListener('pointerdown', unlockAudio, { once: true });
+    document.onkeydown = e => {
+      unlockAudio();
+      if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (e.code === 'Space' || e.code === 'KeyR' || e.code === 'Enter') { e.preventDefault(); reset(); }
+      else if (e.code === 'KeyL') toggleLock();
+      else if (e.code === 'KeyQ') toggleSide();
+      else if (e.code === 'KeyF') toggleFull();
+    };
   }
 
-  // ----- Darstellung -----
-  function render(state) {
-    setTheme(state.theme);
-    const t = THEMES[state.theme] || THEMES.klassisch;
+  function render() {
+    const room = s.room;
+    const theme = room.meta.theme;
+    setTheme(theme);
+    const t = THEMES[theme] || THEMES.klassisch;
+    const round = room.state?.round || 1, locked = !!room.state?.locked;
     document.getElementById('hIcon').textContent = t.icon;
-    document.getElementById('hName').textContent = state.name;
-    document.getElementById('hRound').textContent = `Runde ${state.round}`;
-    document.getElementById('hLock').hidden = !state.locked;
-    document.getElementById('lock').innerHTML = state.locked ? '🔓 Freigeben <kbd>L</kbd>' : '🔒 Sperren <kbd>L</kbd>';
-    document.getElementById('themeSel').value = state.theme;
-    document.title = `${state.name} · TeamBuzzer`;
+    document.getElementById('hName').textContent = room.meta.name;
+    document.getElementById('hRound').textContent = `Runde ${round}`;
+    document.getElementById('hLock').hidden = !locked;
+    document.getElementById('lock').innerHTML = locked ? '🔓 Freigeben <kbd>L</kbd>' : '🔒 Sperren <kbd>L</kbd>';
+    document.getElementById('themeSel').value = theme;
+    document.title = `${room.meta.name} · TeamBuzzer`;
 
-    const buzzed = new Map(state.buzzes.map(b => [b.id, b.place]));
-    document.getElementById('pCount').textContent = state.players.length;
-    document.getElementById('pList').innerHTML = state.players.length
-      ? state.players.map(p => `<li class="${p.online ? '' : 'off'}" title="${p.online ? 'verbunden' : 'getrennt'}">
+    const presence = room.presence || {};
+    const players = Object.entries(room.players || {})
+      .map(([id, p]) => ({ id, name: p.name, symbol: p.symbol, joined: p.joined || 0, online: !!presence[id] }))
+      .sort((a, b) => a.joined - b.joined);
+    const buzzes = sortedBuzzes(room);
+
+    // Ton beim ersten Buzz einer Runde
+    if (s.lastRound === round && s.lastCount === 0 && buzzes.length > 0) ding();
+    s.lastRound = round; s.lastCount = buzzes.length;
+
+    const buzzed = new Map(buzzes.map(b => [b.id, b.place]));
+    document.getElementById('pCount').textContent = players.length;
+    document.getElementById('pList').innerHTML = players.length
+      ? players.map(p => `<li class="${p.online ? '' : 'off'}" title="${p.online ? 'verbunden' : 'getrennt'}">
           <span class="s">${esc(p.symbol)}</span><span class="n">${esc(p.name)}</span>
           ${buzzed.has(p.id) ? `<span class="done">#${buzzed.get(p.id)}</span>` : ''}
           <button class="kick" data-id="${esc(p.id)}" title="Entfernen">✕</button></li>`).join('')
       : '<li class="muted" style="font-weight:600">Noch niemand da</li>';
 
-    const lobby = state.players.length === 0 && state.buzzes.length === 0;
+    const stage = document.getElementById('stage');
+    const lobby = players.length === 0 && buzzes.length === 0;
     document.getElementById('sideQr').hidden = lobby;
     if (lobby) {
       s.lastWinnerKey = null;
@@ -2280,18 +2300,18 @@ function hostView(code) {
             ${localOnly ? '<p class="warnline">⚠️ Diese Seite läuft nur lokal – Handys können sie nicht öffnen. Lade sie zuerst auf GitHub Pages hoch.</p>' : ''}
           </div>
         </div>`;
-    } else if (!state.buzzes.length) {
+    } else if (!buzzes.length) {
       s.lastWinnerKey = null;
-      const online = state.players.filter(p => p.online).length;
+      const online = players.filter(p => p.online).length;
       stage.innerHTML = `
-        <div class="wait ${state.locked ? 'locked' : ''}">
-          <div class="orb">${state.locked ? '🔒' : t.icon}</div>
-          <h2>${state.locked ? 'Buzzer gesperrt' : 'Buzzer sind bereit'}</h2>
+        <div class="wait ${locked ? 'locked' : ''}">
+          <div class="orb">${locked ? '🔒' : t.icon}</div>
+          <h2>${locked ? 'Buzzer gesperrt' : 'Buzzer sind bereit'}</h2>
           <p>${online} ${online === 1 ? 'Person' : 'Personen'} verbunden · Stelle jetzt deine Frage</p>
         </div>`;
     } else {
-      const w = state.buzzes[0];
-      const key = state.round + ':' + w.id;
+      const w = buzzes[0];
+      const key = round + ':' + w.id;
       const isNew = key !== s.lastWinnerKey;
       s.lastWinnerKey = key;
       stage.innerHTML = `
@@ -2301,7 +2321,7 @@ function hostView(code) {
           <div class="t">war am schnellsten!</div>
         </div>
         <div class="rank">
-          ${state.buzzes.map((b, i) => `
+          ${buzzes.map((b, i) => `
             <div class="row ${i === 0 ? 'first' : ''}" style="animation-delay:${isNew ? 0.25 + i * 0.04 : 0}s">
               <span class="p">${b.place}.</span><span class="s">${esc(b.symbol)}</span>
               <span class="n">${esc(b.name)}</span>
@@ -2310,57 +2330,17 @@ function hostView(code) {
         </div>`;
     }
   }
-
-  // ----- Steuerung -----
-  const reset = () => { room.buzzes = []; room.round++; room.locked = false; broadcast({ t: 'reset' }); update(); };
-  const toggleLock = () => { room.locked = !room.locked; update(); };
-  const toggleSide = () => { showSide = !showSide; store.set('showSide', showSide); hostEl.classList.toggle('noside', !showSide); };
-  const toggleFull = () => {
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    else document.documentElement.requestFullscreen?.().catch(() => {});
-  };
-  document.getElementById('reset').onclick = reset;
-  document.getElementById('lock').onclick = toggleLock;
-  document.getElementById('side').onclick = toggleSide;
-  document.getElementById('full').onclick = toggleFull;
-  soundBtn.onclick = () => { store.set('mute', !store.get('mute', false)); renderSound(); unlockAudio(); };
-  document.getElementById('themeSel').onchange = e => { room.theme = e.target.value; store.set('lastTheme', room.theme); update(); };
-  document.getElementById('close').onclick = () => {
-    if (!confirm('Raum wirklich schliessen? Alle Teilnehmenden werden getrennt.')) return;
-    broadcast({ t: 'closed' });
-    store.del('room_' + code); store.del('lastHost');
-    setTimeout(() => navigate(''), 300);
-  };
-  document.getElementById('pList').onclick = e => {
-    const b = e.target.closest('.kick');
-    if (!b) return;
-    const p = room.players.get(b.dataset.id);
-    if (!p || !confirm(`${p.name} aus dem Raum entfernen?`)) return;
-    room.players.delete(p.id);
-    for (const c of s.conns) if (c.pid === p.id) {
-      sendTo(c, { t: 'kicked' }); c.pid = null;
-      setTimeout(() => { try { c.close(); } catch {} }, 300);
-    }
-    update();
-  };
-  hostEl.querySelector('.h-controls').addEventListener('click', e => e.target.closest('button')?.blur());
-  document.addEventListener('pointerdown', unlockAudio, { once: true });
-  document.onkeydown = e => {
-    unlockAudio();
-    if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-    if (e.code === 'Space' || e.code === 'KeyR' || e.code === 'Enter') { e.preventDefault(); reset(); }
-    else if (e.code === 'KeyL') toggleLock();
-    else if (e.code === 'KeyQ') toggleSide();
-    else if (e.code === 'KeyF') toggleFull();
-  };
-
-  render(publicState());
-  renderNet();
-  startPeer();
 }
 
 route();
 
+  </script>
+  <script>
+  // Falls Firebase nicht geladen werden kann (z. B. kein Internet), eine verständliche Meldung zeigen.
+  setTimeout(function () {
+    if (window.__tbStarted) return;
+    document.getElementById('app').innerHTML = '<main class="narrow"><div class="card" style="text-align:center"><div style="font-size:48px">📡</div><h2 style="margin:10px 0 6px">Keine Verbindung</h2><p class="muted">Die Seite konnte Firebase nicht laden. Bitte prüfe die Internetverbindung und lade neu.</p><button class="btn primary block" onclick="location.reload()">Neu laden</button></div></main>';
+  }, 10000);
   </script>
 </body>
 </html>
