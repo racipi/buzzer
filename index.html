@@ -11,9 +11,7 @@
 
   <script>
   /* =====================================================================
-     HIER DEINE FIREBASE-ZUGANGSDATEN EINFÜGEN
-     (Firebase-Konsole → Zahnrad → Project settings → Your apps → firebaseConfig)
-     Ersetze die leeren "" durch deine Werte. databaseURL ist Pflicht!
+     FIREBASE-ZUGANGSDATEN (Firebase-Konsole → Project settings → Your apps)
      ===================================================================== */
   window.FIREBASE_CONFIG = {
 	  apiKey: "AIzaSyDX285W7y815vYqFVM5fDjG97UpfZmfsDE",
@@ -295,6 +293,57 @@ kbd { font-family: inherit; font-size: .72em; padding: 2px 6px; border-radius: 6
 .steps { line-height: 1.55; padding-left: 1.2em; margin: 16px 0; }
 .steps li { margin-bottom: 8px; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; background: var(--card-strong); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
+
+/* ---------- Modus-Umschalter ---------- */
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--card); }
+.seg button { border: 0; background: none; padding: 12px 14px; font-weight: 700; transition: background .2s; }
+.seg button:hover { background: var(--card-strong); }
+.seg button.on { background: var(--accent); color: var(--ink); }
+.h-controls .btn[hidden] { display: none; }
+
+/* ---------- Schätzfrage: Handy ---------- */
+.pmain { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.est { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; padding: 10px 6px 20px; text-align: center; }
+.est p { margin: 0; }
+.est-icon { font-size: 64px; line-height: 1; }
+.est-h { font-size: 1.8rem; font-weight: 900; }
+.est-val { font-size: clamp(2.6rem, 13vw, 4rem); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.05; word-break: break-all; }
+.est-form { width: 100%; max-width: 420px; }
+.num-input { font-size: 2.4rem !important; text-align: center; font-weight: 900; padding: 16px !important; }
+.tnum { font-size: 4rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+.tnum.small-t { font-size: 2.2rem; }
+.tnum.urgent, .ring .tn.urgent { color: #ff5a4e; }
+.tbar { width: 100%; max-width: 420px; height: 10px; border-radius: 99px; background: var(--card-strong); overflow: hidden; }
+.tbar i { display: block; height: 100%; width: 100%; background: var(--accent); transition: width .25s linear; }
+
+/* ---------- Schätzfrage: Host ---------- */
+.est-stage { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 2.4vh; width: 100%; text-align: center; }
+.ring { position: relative; width: clamp(170px, 32vh, 330px); aspect-ratio: 1; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 9; }
+.ring .ring-bg { stroke: var(--card-strong); }
+.ring .ring-fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .2s linear; }
+.ring .tn { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(3rem, 11vh, 7rem); font-weight: 900; font-variant-numeric: tabular-nums; }
+.est-title { font-size: clamp(1.6rem, 4.2vh, 3rem); font-weight: 900; }
+.est-sub { color: var(--muted); font-size: clamp(1rem, 2.1vh, 1.35rem); font-weight: 600; margin: 4px 0 0; }
+.est-head { text-align: center; margin: 1vh 0 2vh; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 1000px; }
+.chip { padding: 7px 14px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font-weight: 800; font-size: clamp(.95rem, 1.9vh, 1.2rem); transition: background .3s; }
+.chip.ok { background: var(--accent); color: var(--ink); border-color: transparent; }
+.answers { width: min(100%, 1100px); display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; overflow-y: auto; align-content: start; min-height: 0; }
+.ans { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; animation: slide .4s ease both; }
+.ans .s { font-size: 2rem; }
+.ans .meta { display: flex; flex-direction: column; min-width: 0; }
+.ans .n { font-weight: 700; color: var(--muted); font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ans .v { font-size: clamp(1.4rem, 3.4vh, 2.2rem); font-weight: 900; font-variant-numeric: tabular-nums; word-break: break-all; }
+.rank .v { font-variant-numeric: tabular-nums; font-weight: 900; margin-right: 6px; }
+.solform { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 2vh; flex-shrink: 0; }
+.solform label { font-weight: 800; font-size: 1.15rem; }
+.solform input { width: 220px; font-size: 1.3rem; text-align: center; font-weight: 800; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 5%, transparent); outline: none; }
+.solform input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.solform.small { opacity: .7; transform: scale(.9); }
+.solform.small:hover, .solform.small:focus-within { opacity: 1; }
+.rank.est-rank { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
 
   </style>
 </head>
@@ -1690,6 +1739,9 @@ if (db) {
     connListeners.forEach(f => { try { f(connected); } catch (e) { console.error(e); } });
   });
 }
+let serverOffset = 0;
+if (db) onValue(R('.info/serverTimeOffset'), snap => { serverOffset = Number(snap.val()) || 0; });
+const serverNow = () => Date.now() + serverOffset;
 function onConn(fn) { connListeners.add(fn); fn(connected); return () => connListeners.delete(fn); }
 function dbErrorMessage(err) {
   console.error(err);
@@ -1889,6 +1941,14 @@ function joinFlow(code) {
     connStatus(ok || !s.everLoaded ? null : 'Verbindung wird wiederhergestellt …');
     if (ok && s.presenceFor) writePresence(s, s.presenceFor);
   }));
+  // Countdown der Schätzfrage auf dem Handy
+  const tick = setInterval(() => {
+    const room = s.room;
+    if (!s.alive || s.view !== 'buzzer' || !room || room.state?.mode !== 'estimate' || room.estimate?.phase !== 'open') return;
+    updateCountdowns(room.estimate);
+    renderBuzzer(s);
+  }, 250);
+  s.offs.push(() => clearInterval(tick));
   s.cleanup = () => stopPresence(s);
 }
 
@@ -2006,8 +2066,39 @@ function updateTaken(s) {
   });
 }
 
+// ----- Format-Hilfen -----
+const fmtSec = ms => (Math.max(0, ms) / 1000).toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' s';
+const fmtNum = v => Number(v).toLocaleString('de-CH', { maximumFractionDigits: 6 });
+function parseNum(str) {
+  const t = String(str ?? '').trim().replace(/[’'`\s_]/g, '').replace(',', '.');
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t)) return null;
+  const v = Number(t);
+  return Number.isFinite(v) && Math.abs(v) < 1e15 ? v : null;
+}
+const ESTIMATE_MS = 30000;
+const estEndsAt = est => (est && typeof est.startedAt === 'number') ? est.startedAt + (est.duration || ESTIMATE_MS) : null;
+
+// Ergebnisse der Schätzfrage (sortiert nach Wert, oder nach Abstand zur Lösung)
+function estimateResults(room) {
+  const est = room.estimate || {};
+  const endsAt = estEndsAt(est);
+  const players = room.players || {};
+  const list = Object.entries(est.answers || {})
+    .filter(([, a]) => a && typeof a.v === 'number' && Number.isFinite(a.v) && (!endsAt || !a.t || a.t <= endsAt + 1500))
+    .map(([id, a]) => ({ id, v: a.v, t: a.t || 0, name: players[id]?.name || a.name || '?', symbol: players[id]?.symbol || a.symbol || '❔' }));
+  const sol = typeof est.solution === 'number' ? est.solution : null;
+  if (sol === null) { list.sort((a, b) => a.v - b.v || a.t - b.t); return { list, sol }; }
+  list.forEach(x => { x.diff = Math.abs(x.v - sol); });
+  list.sort((a, b) => a.diff - b.diff || a.t - b.t);
+  let place = 0, prev = null;
+  list.forEach((x, i) => { if (prev === null || x.diff !== prev) { place = i + 1; prev = x.diff; } x.place = place; });
+  return { list, sol };
+}
+
+// ----- Spieleransicht -----
 function showBuzzer(s) {
   s.view = 'buzzer';
+  s.mainKey = null;
   document.title = 'Buzzer · TeamBuzzer';
   $app.innerHTML = `
   <div class="player">
@@ -2015,31 +2106,15 @@ function showBuzzer(s) {
       <div class="me"><span class="s" id="meS"></span><span class="n" id="meN"></span></div>
       <div class="p-room" id="room"></div>
     </header>
-    <div class="buzz-wrap"><button class="buzzer" id="buzzer" aria-label="Buzzer"><span class="lbl" id="lbl">BUZZ</span></button></div>
-    <div class="p-status" id="status"></div>
+    <div class="pmain" id="pmain"></div>
     <footer class="p-foot">
       <button class="link" id="edit">Name / Symbol ändern</button>
       <button class="link" id="leave">Verlassen</button>
     </footer>
   </div>`;
-  const btn = document.getElementById('buzzer');
-  const buzz = () => {
-    const room = s.room, pid = store.get('pid_' + s.code);
-    if (!room || !pid || s.pending) return;
-    const round = room.state?.round || 1;
-    if (room.state?.locked || room.buzzes?.[round]?.[pid]) return;
-    const me = room.players?.[pid] || {};
-    s.pending = true; s.pendingRound = round;
-    if (navigator.vibrate) navigator.vibrate(35);
-    renderBuzzer(s);
-    // Der Zeitstempel wird vom Firebase-Server beim Eintreffen gesetzt – für alle gleich fair.
-    set(R(`rooms/${s.code}/buzzes/${round}/${pid}`), { t: serverTimestamp(), name: me.name || '', symbol: me.symbol || '' })
-      .catch(ex => toast(dbErrorMessage(ex)))
-      .finally(() => { s.pending = false; if (s.alive && s.view === 'buzzer') renderBuzzer(s); });
+  document.onkeydown = e => {
+    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && s.view === 'buzzer' && s.mainKey === 'buzzer' && !e.target.matches('input')) { e.preventDefault(); buzz(s); }
   };
-  btn.addEventListener('pointerdown', e => { e.preventDefault(); buzz(); });
-  btn.addEventListener('contextmenu', e => e.preventDefault());
-  document.onkeydown = e => { if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && s.view === 'buzzer') { e.preventDefault(); buzz(); } };
   document.getElementById('edit').onclick = () => { s.editing = true; showJoinForm(s); };
   document.getElementById('leave').onclick = async () => {
     const pid = store.get('pid_' + s.code);
@@ -2054,16 +2129,46 @@ function showBuzzer(s) {
   renderBuzzer(s);
 }
 
+function buzz(s) {
+  const room = s.room, pid = store.get('pid_' + s.code);
+  if (!room || !pid || s.pending || (room.state?.mode || 'buzzer') !== 'buzzer') return;
+  const round = room.state?.round || 1;
+  if (room.state?.locked || room.buzzes?.[round]?.[pid]) return;
+  const me = room.players?.[pid] || {};
+  s.pending = true; s.pendingRound = round;
+  if (navigator.vibrate) navigator.vibrate(35);
+  renderBuzzer(s);
+  // Der Zeitstempel wird vom Firebase-Server beim Eintreffen gesetzt – für alle gleich fair.
+  set(R(`rooms/${s.code}/buzzes/${round}/${pid}`), { t: serverTimestamp(), name: me.name || '', symbol: me.symbol || '' })
+    .catch(ex => toast(dbErrorMessage(ex)))
+    .finally(() => { s.pending = false; if (s.alive && s.view === 'buzzer') renderBuzzer(s); });
+}
+
 function renderBuzzer(s) {
   const room = s.room;
-  const btn = document.getElementById('buzzer');
-  if (!btn || !room) return;
+  const main = document.getElementById('pmain');
+  if (!main || !room) return;
   setTheme(room.meta.theme);
-  const lbl = document.getElementById('lbl'), status = document.getElementById('status');
   const pid = store.get('pid_' + s.code);
   const me = room.players?.[pid];
   if (me) { document.getElementById('meS').textContent = me.symbol; document.getElementById('meN').textContent = me.name; }
   document.getElementById('room').textContent = room.meta.name;
+  if (s.lastRound !== undefined && s.lastRound !== room.state?.round && navigator.vibrate) navigator.vibrate([15, 40, 15]);
+  s.lastRound = room.state?.round;
+  if ((room.state?.mode || 'buzzer') === 'estimate') return renderEstimatePlayer(s, main, pid);
+
+  // ---- Buzzer-Modus ----
+  if (s.mainKey !== 'buzzer') {
+    s.mainKey = 'buzzer';
+    main.innerHTML = `
+      <div class="buzz-wrap"><button class="buzzer" id="buzzer" aria-label="Buzzer"><span class="lbl" id="lbl">BUZZ</span></button></div>
+      <div class="p-status" id="status"></div>`;
+    const btn = document.getElementById('buzzer');
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); buzz(s); });
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  const btn = document.getElementById('buzzer');
+  const lbl = document.getElementById('lbl'), status = document.getElementById('status');
   const buzzes = sortedBuzzes(room);
   const mine = buzzes.find(b => b.id === pid);
   const first = buzzes[0];
@@ -2074,7 +2179,7 @@ function renderBuzzer(s) {
     lbl.innerHTML = `<span>#${mine.place}</span>`;
     status.innerHTML = mine.place === 1
       ? `<span class="big pop">Du warst am schnellsten! 🏆</span>`
-      : `<span class="big">Platz ${mine.place}</span>+${mine.delta.toLocaleString('de-CH')} ms hinter ${esc(first.symbol)} ${esc(first.name)}`;
+      : `<span class="big">Platz ${mine.place}</span>+${fmtSec(mine.delta)} hinter ${esc(first.symbol)} ${esc(first.name)}`;
   } else if (s.pending) {
     btn.classList.add('pressed');
     lbl.innerHTML = '<span>…</span>';
@@ -2090,8 +2195,87 @@ function renderBuzzer(s) {
       ? `${esc(first.symbol)} ${esc(first.name)} war schneller!<br><span class="muted">Du kannst trotzdem noch drücken.</span>`
       : '<span class="muted">Bereit? Warte auf die Frage …</span>';
   }
-  if (s.lastRound !== undefined && s.lastRound !== room.state?.round && navigator.vibrate) navigator.vibrate([15, 40, 15]);
-  s.lastRound = room.state?.round;
+}
+
+// ---- Schätzfrage auf dem Handy ----
+function renderEstimatePlayer(s, main, pid) {
+  const room = s.room;
+  const est = room.estimate || {};
+  const phase = est.phase || 'idle';
+  const endsAt = estEndsAt(est);
+  const timeUp = phase === 'open' && endsAt !== null && serverNow() >= endsAt;
+  const mine = est.answers?.[pid];
+  const sol = typeof est.solution === 'number' ? est.solution : null;
+  const key = ['est', room.state?.round, phase, mine ? mine.v : '-', sol, timeUp].join('|');
+  if (s.mainKey === key) return;
+  const prevKey = s.mainKey;
+  s.mainKey = key;
+
+  if (phase === 'idle') {
+    main.innerHTML = `<div class="est"><div class="est-icon">🔢</div><div class="est-h">Schätzfrage</div>
+      <p class="muted">Hör gut zu – sobald der Host startet, hast du 30 Sekunden für deine Zahl.</p></div>`;
+  } else if (phase === 'open' && !mine && !timeUp) {
+    if (prevKey && !prevKey.includes('|open|') && navigator.vibrate) navigator.vibrate(60);
+    main.innerHTML = `<div class="est">
+      <div class="tnum" data-count>30</div>
+      <div class="tbar"><i data-bar></i></div>
+      <form id="ef" class="est-form" autocomplete="off">
+        <input type="text" id="ev" class="num-input" inputmode="decimal" placeholder="Deine Zahl" enterkeyhint="send">
+        <button class="btn primary block" id="esend">Antwort abschicken</button>
+        <div class="err" id="eerr"></div>
+      </form></div>`;
+    const input = document.getElementById('ev');
+    setTimeout(() => input.focus(), 50);
+    document.getElementById('ef').onsubmit = async e => {
+      e.preventDefault();
+      const v = parseNum(input.value), err = document.getElementById('eerr');
+      if (v === null) { err.textContent = 'Bitte eine gültige Zahl eingeben (z. B. 1250 oder 3,5).'; return; }
+      const cur = s.room?.estimate;
+      const end = estEndsAt(cur);
+      if (!cur || cur.phase !== 'open' || (end && serverNow() > end)) { err.textContent = 'Die Zeit ist leider vorbei.'; return; }
+      const me = s.room.players?.[pid] || {};
+      document.getElementById('esend').disabled = true;
+      input.blur();
+      try {
+        await set(R(`rooms/${s.code}/estimate/answers/${pid}`), { v, t: serverTimestamp(), name: me.name || '', symbol: me.symbol || '' });
+        if (navigator.vibrate) navigator.vibrate(35);
+      } catch (ex) { err.textContent = dbErrorMessage(ex); document.getElementById('esend').disabled = false; }
+    };
+  } else if (phase === 'open') {
+    main.innerHTML = `<div class="est">
+      ${mine
+        ? `<div class="est-icon">✅</div><div class="muted">Deine Antwort</div><div class="est-val">${esc(fmtNum(mine.v))}</div>`
+        : `<div class="est-icon">⏰</div><div class="est-h">Zeit vorbei</div><p class="muted">Diesmal keine Antwort abgegeben.</p>`}
+      ${mine && !timeUp ? `<div class="tnum small-t" data-count></div><div class="tbar"><i data-bar></i></div><p class="muted">Warte auf die anderen …</p>` : ''}
+    </div>`;
+  } else if (sol === null) {
+    main.innerHTML = `<div class="est"><div class="est-icon">👀</div><div class="est-h">Schau auf den Bildschirm!</div>
+      ${mine ? `<div class="muted">Deine Antwort</div><div class="est-val">${esc(fmtNum(mine.v))}</div>` : '<p class="muted">Du hast keine Antwort abgegeben.</p>'}
+      <p class="muted">Gleich kommt die Auflösung …</p></div>`;
+  } else {
+    const { list } = estimateResults(room);
+    const me = list.find(x => x.id === pid);
+    main.innerHTML = `<div class="est">
+      <div class="muted">Lösung</div><div class="est-val">${esc(fmtNum(sol))}</div>
+      ${me
+        ? (me.place === 1
+          ? `<div class="est-h pop">Du warst am nächsten! 🏆</div><p class="muted">Deine Schätzung: ${esc(fmtNum(me.v))} · ${me.diff === 0 ? 'genau richtig!' : '±' + esc(fmtNum(me.diff)) + ' daneben'}</p>`
+          : `<div class="est-h">Platz ${me.place}</div><p class="muted">Deine Schätzung: ${esc(fmtNum(me.v))} · ±${esc(fmtNum(me.diff))} daneben</p>`)
+        : '<p class="muted">Du hast diesmal nicht mitgeschätzt.</p>'}
+    </div>`;
+  }
+  updateCountdowns(est);
+}
+
+function updateCountdowns(est) {
+  const endsAt = estEndsAt(est);
+  if (!endsAt) return;
+  const left = Math.max(0, endsAt - serverNow());
+  const dur = est.duration || ESTIMATE_MS;
+  document.querySelectorAll('[data-count]').forEach(el => { el.textContent = Math.ceil(left / 1000); el.classList.toggle('urgent', left <= 5000); });
+  document.querySelectorAll('[data-bar]').forEach(el => { el.style.width = (100 * left / dur) + '%'; });
+  const ring = document.querySelector('[data-ring]');
+  if (ring) { const c = 2 * Math.PI * 54; ring.style.strokeDasharray = c; ring.style.strokeDashoffset = c * (1 - left / dur); }
 }
 
 // ================= Host =================
@@ -2102,18 +2286,64 @@ function unlockAudio() {
     if (audioCtx.state === 'suspended') audioCtx.resume();
   } catch {}
 }
-function ding() {
-  if (!audioCtx || store.get('mute', false)) return;
-  const t0 = audioCtx.currentTime;
-  [880, 1320].forEach((f, i) => {
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = 'sine'; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t0 + i * 0.09);
-    g.gain.exponentialRampToValueAtTime(0.35, t0 + i * 0.09 + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.09 + 0.6);
-    o.connect(g).connect(audioCtx.destination);
-    o.start(t0 + i * 0.09); o.stop(t0 + i * 0.09 + 0.65);
-  });
+function tone(c, { type = 'sine', f, t0, dur, gain = 0.3, attack = 0.01 }) {
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(gain, t0 + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(c.destination);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+const SOUNDS = {
+  ding: { label: 'Ding', icon: '🔔', play(c, t) {
+    tone(c, { f: 880, t0: t, dur: 0.6, gain: 0.35 });
+    tone(c, { f: 1320, t0: t + 0.09, dur: 0.6, gain: 0.35 });
+  } },
+  buzzer: { label: 'Gameshow-Buzzer', icon: '📢', play(c, t) {
+    const g = c.createGain(), lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 1600;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+    g.gain.setValueAtTime(0.3, t + 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+    lp.connect(g).connect(c.destination);
+    [140, 147, 211].forEach(f => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + 0.8); });
+  } },
+  glocke: { label: 'Glocke', icon: '🛎️', play(c, t) {
+    [[1, 0.32, 1.8], [2, 0.1, 1.1], [2.76, 0.12, 0.9], [5.4, 0.05, 0.5]]
+      .forEach(([m, g, d]) => tone(c, { f: 830 * m, t0: t, dur: d, gain: g, attack: 0.004 }));
+  } },
+  arcade: { label: 'Arcade', icon: '🕹️', play(c, t) {
+    [523, 659, 784, 1047].forEach((f, i) => tone(c, { type: 'square', f, t0: t + i * 0.075, dur: 0.12, gain: 0.1, attack: 0.005 }));
+    tone(c, { type: 'square', f: 1319, t0: t + 0.3, dur: 0.4, gain: 0.1, attack: 0.005 });
+  } },
+};
+// Klingel für das Ende der Schätzfrage: zweimal „Rrring“
+function klingel(c, t) {
+  for (const off of [0, 0.6]) {
+    const st = t + off;
+    const out = c.createGain();
+    out.gain.setValueAtTime(0.0001, st);
+    out.gain.exponentialRampToValueAtTime(0.22, st + 0.01);
+    out.gain.setValueAtTime(0.22, st + 0.42);
+    out.gain.exponentialRampToValueAtTime(0.0001, st + 0.5);
+    const am = c.createGain(); am.gain.value = 0.5;
+    const lfo = c.createOscillator(), depth = c.createGain();
+    lfo.frequency.value = 24; depth.gain.value = 0.5;
+    lfo.connect(depth).connect(am.gain);
+    [1750, 2350].forEach(f => { const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(am); o.start(st); o.stop(st + 0.52); });
+    am.connect(out).connect(c.destination);
+    lfo.start(st); lfo.stop(st + 0.52);
+  }
+}
+function playSound(name) {
+  if (store.get('sound', 'ding') === 'off') return;
+  unlockAudio();
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime + 0.02;
+  if (name === 'klingel') return klingel(audioCtx, t);
+  (SOUNDS[name] || SOUNDS.ding).play(audioCtx, t);
 }
 
 function hostView(code) {
@@ -2124,7 +2354,7 @@ function hostView(code) {
     history.replaceState({}, '', BASE + location.search);
   }
   const hostKey = store.get('host_' + code);
-  const s = session = { alive: true, code, room: null, offs: [], lastWinnerKey: null, lastCount: null, lastRound: null, built: false };
+  const s = session = { alive: true, code, room: null, offs: [], lastWinnerKey: null, lastCount: null, lastRound: null, lastPhase: null, stageKey: null, built: false, revealing: null };
   showLoading();
 
   const joinUrl = joinUrlFor(code);
@@ -2170,15 +2400,58 @@ function hostView(code) {
     connStatus(ok || !s.built ? null : 'Verbindung zu Firebase unterbrochen – wird wiederhergestellt …');
   }));
 
+  // Countdown der Schätzfrage + automatisches Beenden
+  const tick = setInterval(() => {
+    if (!s.alive || !s.room) return;
+    const est = s.room.estimate;
+    if ((s.room.state?.mode || 'buzzer') !== 'estimate' || est?.phase !== 'open') return;
+    updateCountdowns(est);
+    checkEstimateEnd();
+  }, 200);
+  s.offs.push(() => clearInterval(tick));
+
   const write = (upd) => update(R('rooms/' + code), upd).catch(ex => toast(dbErrorMessage(ex)));
+  const mode = () => s.room?.state?.mode || 'buzzer';
+  const round = () => s.room?.state?.round || 1;
+  const onlinePlayers = () => {
+    const pr = s.room.presence || {};
+    return Object.keys(s.room.players || {}).filter(id => pr[id]);
+  };
+
+  // ----- Aktionen -----
+  const nextRound = (extra = {}) => write({ 'state/round': round() + 1, 'state/locked': false, buzzes: null, estimate: null, ...extra });
+  const setMode = m => { if (m !== mode()) nextRound({ 'state/mode': m }); };
+  const startEstimate = () => write({ estimate: { phase: 'open', startedAt: serverTimestamp(), duration: ESTIMATE_MS } });
+  const revealEstimate = () => {
+    if (s.revealing === round()) return;
+    s.revealing = round();
+    write({ 'estimate/phase': 'revealed', 'estimate/revealedAt': serverTimestamp() });
+  };
+  function checkEstimateEnd() {
+    const est = s.room.estimate;
+    if (!est || est.phase !== 'open') return;
+    const end = estEndsAt(est);
+    const answered = Object.keys(est.answers || {}).filter(id => s.room.players?.[id]);
+    const online = onlinePlayers();
+    const allIn = online.length > 0 && online.every(id => answered.includes(id));
+    if ((end && serverNow() >= end) || allIn) revealEstimate();
+  }
+  function primaryAction() {
+    if (mode() === 'buzzer') return nextRound();
+    const phase = s.room.estimate?.phase || 'idle';
+    if (phase === 'idle') return startEstimate();
+    if (phase === 'open') return revealEstimate();
+    return nextRound();
+  }
 
   function build() {
     s.built = true;
     store.set('lastHost', { code, name: s.room.meta.name });
+    const snd = store.get('sound', 'ding');
     $app.innerHTML = `
     <div class="host ${showSide ? '' : 'noside'}" id="host">
       <header class="h-top">
-        <div class="h-title"><span class="ic" id="hIcon"></span><h1 id="hName"></h1><span class="pill" id="hRound"></span><span class="pill lock" id="hLock" hidden>🔒 Gesperrt</span></div>
+        <div class="h-title"><span class="ic" id="hIcon"></span><h1 id="hName"></h1><span class="pill" id="hMode"></span><span class="pill" id="hRound"></span><span class="pill lock" id="hLock" hidden>🔒 Gesperrt</span></div>
         <div class="h-code"><span class="net ${connected ? 'on' : 'off'}" id="hNet">${connected ? '● Live' : '○ Verbinde …'}</span> Code <b>${esc(code)}</b></div>
       </header>
       <main class="h-main">
@@ -2189,37 +2462,39 @@ function hostView(code) {
         </aside>
       </main>
       <footer class="h-controls">
-        <button class="btn primary" id="reset">↺ Zurücksetzen <kbd>Leertaste</kbd></button>
+        <button class="btn primary" id="primary"></button>
+        <div class="seg" id="modeSeg" title="Modus wechseln (M)">
+          <button data-m="buzzer">🔔 Buzzer</button><button data-m="estimate">🔢 Schätzfrage</button>
+        </div>
         <button class="btn" id="lock">🔒 Sperren <kbd>L</kbd></button>
         <button class="btn" id="side">▦ QR & Liste <kbd>Q</kbd></button>
-        <button class="btn" id="sound"></button>
-        <button class="btn" id="full">⛶ Vollbild <kbd>F</kbd></button>
+        <select id="soundSel" aria-label="Ton" title="Ton beim ersten Buzz">
+          ${Object.entries(SOUNDS).map(([k, v]) => `<option value="${k}" ${k === snd ? 'selected' : ''}>${v.icon} ${v.label}</option>`).join('')}
+          <option value="off" ${snd === 'off' ? 'selected' : ''}>🔇 Kein Ton</option>
+        </select>
+        <button class="btn" id="full">⛶ <kbd>F</kbd></button>
         <select id="themeSel" aria-label="Thema">
           ${Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${t.icon} ${t.label}</option>`).join('')}
         </select>
-        <button class="btn" id="copy" title="Host-Link kopieren, um den Raum auf einem anderen Gerät zu steuern">🔗 Host-Link</button>
+        <button class="btn" id="copy" title="Host-Link kopieren, um den Raum auf einem anderen Gerät zu steuern">🔗</button>
         <button class="btn" id="close" title="Raum schliessen">✕ Schliessen</button>
       </footer>
     </div>`;
 
     const hostEl = document.getElementById('host');
-    const soundBtn = document.getElementById('sound');
-    const renderSound = () => { soundBtn.textContent = store.get('mute', false) ? '🔇 Ton aus' : '🔊 Ton an'; };
-    renderSound();
-
-    const reset = () => write({ 'state/round': (s.room.state?.round || 1) + 1, 'state/locked': false, buzzes: null });
-    const toggleLock = () => write({ 'state/locked': !s.room.state?.locked });
+    const toggleLock = () => { if (mode() === 'buzzer') write({ 'state/locked': !s.room.state?.locked }); };
     const toggleSide = () => { showSide = !showSide; store.set('showSide', showSide); hostEl.classList.toggle('noside', !showSide); };
     const toggleFull = () => {
       if (document.fullscreenElement) document.exitFullscreen?.();
       else document.documentElement.requestFullscreen?.().catch(() => {});
     };
-    document.getElementById('reset').onclick = reset;
+    document.getElementById('primary').onclick = primaryAction;
+    document.getElementById('modeSeg').onclick = e => { const b = e.target.closest('[data-m]'); if (b) setMode(b.dataset.m); };
     document.getElementById('lock').onclick = toggleLock;
     document.getElementById('side').onclick = toggleSide;
     document.getElementById('full').onclick = toggleFull;
-    soundBtn.onclick = () => { store.set('mute', !store.get('mute', false)); renderSound(); unlockAudio(); };
-    document.getElementById('themeSel').onchange = e => { store.set('lastTheme', e.target.value); write({ 'meta/theme': e.target.value }); };
+    document.getElementById('soundSel').onchange = e => { store.set('sound', e.target.value); playSound(e.target.value); e.target.blur(); };
+    document.getElementById('themeSel').onchange = e => { store.set('lastTheme', e.target.value); write({ 'meta/theme': e.target.value }); e.target.blur(); };
     document.getElementById('copy').onclick = async () => {
       const link = `${BASE}?host=${code}#${hostKey}`;
       try { await navigator.clipboard.writeText(link); toast('Host-Link kopiert – nicht weitergeben!'); }
@@ -2241,13 +2516,25 @@ function hostView(code) {
       if (SYMBOLS.includes(p.symbol)) upd[`symbols/${SYMBOLS.indexOf(p.symbol)}`] = null;
       write(upd);
     };
+    // Lösung der Schätzfrage (Formular liegt auf der Bühne)
+    document.getElementById('stage').addEventListener('submit', e => {
+      if (e.target.id !== 'solForm') return;
+      e.preventDefault();
+      const input = document.getElementById('solInput');
+      const v = parseNum(input.value);
+      if (v === null) { toast('Bitte eine gültige Zahl als Lösung eingeben.'); input.focus(); return; }
+      input.blur();
+      write({ 'estimate/solution': v });
+    });
     hostEl.querySelector('.h-controls').addEventListener('click', e => e.target.closest('button')?.blur());
-    document.addEventListener('pointerdown', unlockAudio, { once: true });
+    document.addEventListener('pointerdown', () => unlockAudio(), { once: true });
     document.onkeydown = e => {
       unlockAudio();
       if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      if (e.code === 'Space' || e.code === 'KeyR' || e.code === 'Enter') { e.preventDefault(); reset(); }
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); primaryAction(); }
+      else if (e.code === 'KeyR') nextRound();
       else if (e.code === 'KeyL') toggleLock();
+      else if (e.code === 'KeyM') setMode(mode() === 'buzzer' ? 'estimate' : 'buzzer');
       else if (e.code === 'KeyQ') toggleSide();
       else if (e.code === 'KeyF') toggleFull();
     };
@@ -2258,12 +2545,21 @@ function hostView(code) {
     const theme = room.meta.theme;
     setTheme(theme);
     const t = THEMES[theme] || THEMES.klassisch;
-    const round = room.state?.round || 1, locked = !!room.state?.locked;
+    const m = mode(), rnd = round(), locked = !!room.state?.locked;
+    const est = room.estimate || {};
+    const phase = est.phase || 'idle';
     document.getElementById('hIcon').textContent = t.icon;
     document.getElementById('hName').textContent = room.meta.name;
-    document.getElementById('hRound').textContent = `Runde ${round}`;
-    document.getElementById('hLock').hidden = !locked;
-    document.getElementById('lock').innerHTML = locked ? '🔓 Freigeben <kbd>L</kbd>' : '🔒 Sperren <kbd>L</kbd>';
+    document.getElementById('hMode').textContent = m === 'buzzer' ? '🔔 Buzzer' : '🔢 Schätzfrage';
+    document.getElementById('hRound').textContent = `Runde ${rnd}`;
+    document.getElementById('hLock').hidden = !(locked && m === 'buzzer');
+    const lockBtn = document.getElementById('lock');
+    lockBtn.hidden = m !== 'buzzer';
+    lockBtn.innerHTML = locked ? '🔓 Freigeben <kbd>L</kbd>' : '🔒 Sperren <kbd>L</kbd>';
+    document.querySelectorAll('#modeSeg [data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    document.getElementById('primary').innerHTML = m === 'buzzer'
+      ? '↺ Zurücksetzen <kbd>Leertaste</kbd>'
+      : ({ idle: '▶ Countdown starten', open: '⏹ Jetzt beenden', revealed: '↺ Nächste Frage' }[phase] || '↺ Nächste Frage') + ' <kbd>Leertaste</kbd>';
     document.getElementById('themeSel').value = theme;
     document.title = `${room.meta.name} · TeamBuzzer`;
 
@@ -2271,26 +2567,34 @@ function hostView(code) {
     const players = Object.entries(room.players || {})
       .map(([id, p]) => ({ id, name: p.name, symbol: p.symbol, joined: p.joined || 0, online: !!presence[id] }))
       .sort((a, b) => a.joined - b.joined);
-    const buzzes = sortedBuzzes(room);
+    const buzzes = m === 'buzzer' ? sortedBuzzes(room) : [];
 
-    // Ton beim ersten Buzz einer Runde
-    if (s.lastRound === round && s.lastCount === 0 && buzzes.length > 0) ding();
-    s.lastRound = round; s.lastCount = buzzes.length;
+    // Töne: erster Buzz einer Runde / Ende der Schätzfrage
+    if (m === 'buzzer' && s.lastRound === rnd && s.lastCount === 0 && buzzes.length > 0) playSound(store.get('sound', 'ding'));
+    const phaseKey = rnd + ':' + phase;
+    if (m === 'estimate' && phase === 'revealed' && s.lastPhase && s.lastPhase === rnd + ':open') playSound('klingel');
+    s.lastRound = rnd; s.lastCount = buzzes.length; s.lastPhase = phaseKey;
 
-    const buzzed = new Map(buzzes.map(b => [b.id, b.place]));
+    // Teilnehmerliste
+    const marks = new Map();
+    if (m === 'buzzer') buzzes.forEach(b => marks.set(b.id, '#' + b.place));
+    else Object.keys(est.answers || {}).forEach(id => marks.set(id, '✓'));
     document.getElementById('pCount').textContent = players.length;
     document.getElementById('pList').innerHTML = players.length
       ? players.map(p => `<li class="${p.online ? '' : 'off'}" title="${p.online ? 'verbunden' : 'getrennt'}">
           <span class="s">${esc(p.symbol)}</span><span class="n">${esc(p.name)}</span>
-          ${buzzed.has(p.id) ? `<span class="done">#${buzzed.get(p.id)}</span>` : ''}
+          ${marks.has(p.id) ? `<span class="done">${marks.get(p.id)}</span>` : ''}
           <button class="kick" data-id="${esc(p.id)}" title="Entfernen">✕</button></li>`).join('')
       : '<li class="muted" style="font-weight:600">Noch niemand da</li>';
 
     const stage = document.getElementById('stage');
-    const lobby = players.length === 0 && buzzes.length === 0;
+    const lobby = players.length === 0 && buzzes.length === 0 && phase === 'idle';
     document.getElementById('sideQr').hidden = lobby;
+    const online = players.filter(p => p.online);
+
     if (lobby) {
-      s.lastWinnerKey = null;
+      if (s.stageKey === 'lobby') return;
+      s.stageKey = 'lobby'; s.lastWinnerKey = null;
       stage.innerHTML = `
         <div class="lobby-qr">
           <div class="qr-card">${qr}</div>
@@ -2301,34 +2605,120 @@ function hostView(code) {
             ${localOnly ? '<p class="warnline">⚠️ Diese Seite läuft nur lokal – Handys können sie nicht öffnen. Lade sie zuerst auf GitHub Pages hoch.</p>' : ''}
           </div>
         </div>`;
-    } else if (!buzzes.length) {
-      s.lastWinnerKey = null;
-      const online = players.filter(p => p.online).length;
+      return;
+    }
+
+    if (m === 'buzzer') {
+      s.stageKey = null;
+      if (!buzzes.length) {
+        s.lastWinnerKey = null;
+        stage.innerHTML = `
+          <div class="wait ${locked ? 'locked' : ''}">
+            <div class="orb">${locked ? '🔒' : t.icon}</div>
+            <h2>${locked ? 'Buzzer gesperrt' : 'Buzzer sind bereit'}</h2>
+            <p>${online.length} ${online.length === 1 ? 'Person' : 'Personen'} verbunden · Stelle jetzt deine Frage</p>
+          </div>`;
+      } else {
+        const w = buzzes[0];
+        const key = rnd + ':' + w.id;
+        const isNew = key !== s.lastWinnerKey;
+        s.lastWinnerKey = key;
+        stage.innerHTML = `
+          <div class="winner ${isNew ? 'anim' : ''}">
+            <div class="s">${esc(w.symbol)}</div>
+            <div class="n">${esc(w.name)}</div>
+            <div class="t">war am schnellsten!</div>
+          </div>
+          <div class="rank">
+            ${buzzes.map((b, i) => `
+              <div class="row ${i === 0 ? 'first' : ''}" style="animation-delay:${isNew ? 0.25 + i * 0.04 : 0}s">
+                <span class="p">${b.place}.</span><span class="s">${esc(b.symbol)}</span>
+                <span class="n">${esc(b.name)}</span>
+                <span class="d">${i === 0 ? '🏆' : '+' + fmtSec(b.delta)}</span>
+              </div>`).join('')}
+          </div>`;
+      }
+      return;
+    }
+
+    // ---- Schätzfrage ----
+    s.lastWinnerKey = null;
+    const answers = est.answers || {};
+    if (phase === 'idle') {
+      const key = `est-idle|${rnd}|${online.length}`;
+      if (s.stageKey === key) return;
+      s.stageKey = key;
       stage.innerHTML = `
-        <div class="wait ${locked ? 'locked' : ''}">
-          <div class="orb">${locked ? '🔒' : t.icon}</div>
-          <h2>${locked ? 'Buzzer gesperrt' : 'Buzzer sind bereit'}</h2>
-          <p>${online} ${online === 1 ? 'Person' : 'Personen'} verbunden · Stelle jetzt deine Frage</p>
+        <div class="wait">
+          <div class="orb">🔢</div>
+          <h2>Schätzfrage</h2>
+          <p>Stelle die Frage – dann <b>Leertaste</b> drücken: Alle haben 30 Sekunden für ihre Zahl.</p>
+          <p>${online.length} ${online.length === 1 ? 'Person' : 'Personen'} verbunden</p>
         </div>`;
+    } else if (phase === 'open') {
+      const key = `est-open|${rnd}|${online.map(p => p.id + (answers[p.id] ? '1' : '0')).join(',')}`;
+      if (s.stageKey !== key) {
+        s.stageKey = key;
+        const done = online.filter(p => answers[p.id]).length;
+        stage.innerHTML = `
+          <div class="est-stage">
+            <div class="ring">
+              <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="ring-bg"/><circle cx="60" cy="60" r="54" class="ring-fg" data-ring/></svg>
+              <div class="tn" data-count></div>
+            </div>
+            <h2 class="est-title">${done} von ${online.length} haben geschätzt</h2>
+            <div class="chips">
+              ${online.map(p => `<span class="chip ${answers[p.id] ? 'ok' : ''}">${esc(p.symbol)} ${esc(p.name)}${answers[p.id] ? ' ✓' : ''}</span>`).join('')}
+            </div>
+          </div>`;
+      }
+      updateCountdowns(est);
+      checkEstimateEnd();
     } else {
-      const w = buzzes[0];
-      const key = round + ':' + w.id;
-      const isNew = key !== s.lastWinnerKey;
-      s.lastWinnerKey = key;
-      stage.innerHTML = `
-        <div class="winner ${isNew ? 'anim' : ''}">
-          <div class="s">${esc(w.symbol)}</div>
-          <div class="n">${esc(w.name)}</div>
-          <div class="t">war am schnellsten!</div>
-        </div>
-        <div class="rank">
-          ${buzzes.map((b, i) => `
-            <div class="row ${i === 0 ? 'first' : ''}" style="animation-delay:${isNew ? 0.25 + i * 0.04 : 0}s">
-              <span class="p">${b.place}.</span><span class="s">${esc(b.symbol)}</span>
-              <span class="n">${esc(b.name)}</span>
-              <span class="d">${i === 0 ? '🏆' : '+' + b.delta.toLocaleString('de-CH') + ' ms'}</span>
-            </div>`).join('')}
-        </div>`;
+      const { list, sol } = estimateResults(room);
+      const key = `est-res|${rnd}|${sol}|${list.map(x => x.id + ':' + x.v).join(',')}`;
+      if (s.stageKey === key) return;
+      const isNew = !String(s.stageKey).startsWith(`est-res|${rnd}|${sol}|`);
+      s.stageKey = key;
+      const missing = online.filter(p => !answers[p.id]).length;
+      const solForm = (label, small) => `
+        <form id="solForm" class="solform ${small ? 'small' : ''}" autocomplete="off">
+          <label for="solInput">${label}</label>
+          <input type="text" id="solInput" inputmode="decimal" placeholder="z. B. 1250" value="${sol !== null ? esc(String(sol)) : ''}">
+          <button class="btn primary">Auswerten</button>
+        </form>`;
+      if (sol === null) {
+        stage.innerHTML = `
+          <div class="est-head"><h2 class="est-title">Die Schätzungen</h2>
+            <p class="est-sub">${list.length} ${list.length === 1 ? 'Antwort' : 'Antworten'}${missing ? ` · ${missing} ohne Antwort` : ''} · sortiert von klein nach gross</p></div>
+          <div class="answers">
+            ${list.length ? list.map((x, i) => `
+              <div class="ans" style="animation-delay:${isNew ? i * 0.06 : 0}s">
+                <span class="s">${esc(x.symbol)}</span>
+                <span class="meta"><span class="n">${esc(x.name)}</span><span class="v">${esc(fmtNum(x.v))}</span></span>
+              </div>`).join('') : '<p class="est-sub">Niemand hat eine Zahl abgegeben.</p>'}
+          </div>
+          ${solForm('Richtige Lösung:', false)}`;
+      } else {
+        const winners = list.filter(x => x.place === 1);
+        stage.innerHTML = `
+          ${winners.length ? `
+          <div class="winner ${isNew ? 'anim' : ''}">
+            <div class="s">${winners.map(w => esc(w.symbol)).join(' ')}</div>
+            <div class="n">${winners.map(w => esc(w.name)).join(' & ')}</div>
+            <div class="t">${winners.length > 1 ? 'lagen' : 'lag'} am nächsten · Lösung <b>${esc(fmtNum(sol))}</b>${winners[0].diff === 0 ? ' · genau richtig! 🎯' : ''}</div>
+          </div>` : `<div class="est-head"><h2 class="est-title">Lösung: ${esc(fmtNum(sol))}</h2><p class="est-sub">Keine Schätzungen abgegeben.</p></div>`}
+          <div class="rank est-rank">
+            ${list.map((x, i) => `
+              <div class="row ${x.place === 1 ? 'first' : ''}" style="animation-delay:${isNew ? 0.25 + i * 0.04 : 0}s">
+                <span class="p">${x.place}.</span><span class="s">${esc(x.symbol)}</span>
+                <span class="n">${esc(x.name)}</span>
+                <span class="v">${esc(fmtNum(x.v))}</span>
+                <span class="d">${x.diff === 0 ? '🎯' : '±' + esc(fmtNum(x.diff))}</span>
+              </div>`).join('')}
+          </div>
+          ${solForm('Lösung korrigieren:', true)}`;
+      }
     }
   }
 }
